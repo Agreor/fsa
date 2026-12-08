@@ -68,6 +68,21 @@
       <div id="series-body"></div>
       <p id="series-status" role="status" aria-live="polite"></p>
     </section>
+    <section data-tab="investments" aria-labelledby="crypto-title" data-crypto-screen>
+      <h2 id="crypto-title">Crypto</h2>
+      <form id="crypto-form">
+        <label>What <select name="field">
+          <option value="evm">Ethereum, Arbitrum and Base address</option>
+          <option value="starknet">Starknet address</option>
+          <option value="pools">Starknet delegation pool</option></select></label>
+        <label>Public address <input name="address" required maxlength="66" autocomplete="off" spellcheck="false"></label>
+        <button class="primary">Add</button>
+      </form>
+      <p class="note">Public addresses only. They stay in this browser and your backup, and are looked up through the app's server.</p>
+      <ul id="crypto-addresses"></ul>
+      <div id="crypto-body"></div>
+      <p id="crypto-status" role="status" aria-live="polite"></p>
+    </section>
     <section data-tab="investments" aria-labelledby="entries-title" data-entries-screen>
       <h2 id="entries-title">Pension and insurance</h2>
       <form id="entry-form">

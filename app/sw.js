@@ -12,6 +12,7 @@ const SHELL = ['./', './app.js', './tokens.css', './style.css', './manifest.webm
   './flags-data.js', './review-screen.js',
   './dashboard-data.js', './dashboard-screen.js', './series-data.js', './series-screen.js',
   './checks-data.js', './charts.js', './checks-screen.js', './src/balances.js',
+  './crypto-screen.js', './src/crypto.js', './src/crypto-holdings.js',
   './src/merchant.js',
   './vendor/pdfjs/pdf.worker.min.mjs'];
 self.addEventListener('install', (event) => event.waitUntil(

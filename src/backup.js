@@ -2,10 +2,11 @@ import { recurringProblem } from './recurring.js';
 import { rowIdentity } from './contracts.js';
 import { entryProblem } from './entries.js';
 import { approvalProblem } from './approvals.js';
+import { configProblem } from './crypto-holdings.js';
 
 export const BACKUP_FORMAT = 'fsa-backup';
 export const BACKUP_VERSION = 1;
-export const SETTING_KEYS = ['fsa.accounts', 'fsa.currency'];
+export const SETTING_KEYS = ['fsa.accounts', 'fsa.currency', 'fsa.crypto'];
 const PREFIXES = ['row:', 'batch:', 'transfer:', 'notransfer:', 'confirm:', 'role:', 'rule:', 'opening:',
   'entry:', 'approval:', 'linecat:', 'recurring:'];
 const known = (key) => PREFIXES.some((prefix) => key.startsWith(prefix));
@@ -123,6 +124,10 @@ function read(source) {
   }
   if ('fsa.accounts' in settings && !Array.isArray(safeParse(settings['fsa.accounts']))) {
     return damaged('accounts setting is not a list');
+  }
+  if ('fsa.crypto' in settings) {
+    const problem = configProblem(safeParse(settings['fsa.crypto']));
+    if (problem) return damaged(problem);
   }
   return { doc: { ...doc, settings } };
 }

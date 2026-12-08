@@ -32,7 +32,8 @@ const filled = async () => {
     { key: 'recurring:bk|trf to|300000|THB', value: { key: 'bk|trf to|300000|THB', saved: true } },
     { key: 'transfer:t1', value: { id: 't1', kind: 'pair', state: 'matched', fee: { known: false },
       legs: [{ rowId: 'r1', account: 'a1', date: '2026-01-05', amount: -100, currency: 'EUR' }] } }]);
-  const storage = fakeStorage({ 'fsa.accounts': accountsText, 'fsa.currency': 'EUR', 'fsa.access': 'KEEP' });
+  const storage = fakeStorage({ 'fsa.accounts': accountsText, 'fsa.currency': 'EUR', 'fsa.access': 'KEEP',
+    'fsa.crypto': JSON.stringify({ evm: [], starknet: ['0x1'], pools: [], hidden: [] }) });
   return { backend, storage, backup: createBackup({ backend, storage, now: when }) };
 };
 const sorted = async (backend) => (await backend.entries()).sort((a, b) => (a.key < b.key ? -1 : 1));
@@ -154,6 +155,7 @@ const bad = [
   [doc({ settings: { 'fsa.access': 'x' } }), 'damaged backup: '],
   [doc({ settings: { 'fsa.other': 'x' } }), 'damaged backup: '],
   [doc({ settings: { 'fsa.currency': 5 } }), 'damaged backup: '],
+  [doc({ settings: { 'fsa.crypto': JSON.stringify({ evm: ['not an address'], starknet: [], pools: [], hidden: [] }) } }), 'damaged backup: crypto evm'],
   [doc({ settings: { 'fsa.accounts': '{}' } }), 'damaged backup: '],
   [doc({ settings: { 'fsa.accounts': 'not json' } }), 'damaged backup: '],
   [doc({ settings: [] }), 'damaged backup: '],

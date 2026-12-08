@@ -1,6 +1,7 @@
 const ECB_RECENT = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml';
 const ECB_ALL = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml';
 import { classify, validTexts } from './classify.js';
+import { holdings, prices, validPriceIds, validRequest } from './crypto.js';
 
 const MAX_BODY = 16384;
 
@@ -110,6 +111,12 @@ export default {
     if (request.method === 'POST' && url.pathname === '/classify') {
       return classifyRoute(request, env, headers);
     }
+    if (request.method === 'OPTIONS' && url.pathname.startsWith('/crypto/')) {
+      return response(204, null, { ...headers, 'Access-Control-Allow-Headers': 'authorization, content-type' });
+    }
+    if (request.method === 'POST' && (url.pathname === '/crypto/holdings' || url.pathname === '/crypto/prices')) {
+      return cryptoRoute(request, env, headers, url.pathname);
+    }
     if (request.method !== 'GET' || url.pathname !== '/rates') {
       return error(404, 'not_found', headers);
     }
@@ -182,5 +189,26 @@ async function classifyRoute(request, env, headers) {
     return failure.code === 'busy'
       ? error(503, 'busy', { ...headers, ...status, 'Retry-After': '30' })
       : error(502, 'upstream', { ...headers, ...status });
+  }
+}
+
+// Public addresses in, holdings or prices out; the Worker keeps nothing (ADR on crypto addresses).
+async function cryptoRoute(request, env, headers, path) {
+  if (!env.ACCESS_SECRET) return error(503, 'unavailable', headers);
+  const authorization = request.headers.get('Authorization') ?? '';
+  if (!authorization.startsWith('Bearer ') ||
+      !await matchesSecret(authorization.slice(7), env.ACCESS_SECRET)) {
+    return error(401, 'unauthorized', headers);
+  }
+  const raw = await readLimited(request, MAX_BODY);
+  if (raw === null) return error(413, 'too_large', headers);
+  let body;
+  try { body = JSON.parse(raw); } catch { return error(400, 'bad_request', headers); }
+  const isPrices = path === '/crypto/prices';
+  if (isPrices ? !validPriceIds(body?.ids) : !validRequest(body)) return error(400, 'bad_request', headers);
+  try {
+    return response(200, isPrices ? { prices: await prices(body.ids) } : await holdings(body), headers);
+  } catch (failure) {
+    return failure.code === 'not_a_pool' ? error(422, 'not_a_pool', headers) : error(502, 'upstream', headers);
   }
 }
