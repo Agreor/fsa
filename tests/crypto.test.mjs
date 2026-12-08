@@ -5,6 +5,7 @@ import { encodeBalanceCalls, decodeBalances, validRequest } from '../worker/cryp
 import { emptyConfig, change, configProblem, needsScan, needsPrices, scan, holdingsView, cryptoPoint, idOf }
   from '../src/crypto-holdings.js';
 import { createCryptoClient } from '../src/crypto.js';
+import { loadSeries } from '../app/series-data.js';
 
 // Synthetic addresses, built so no real address shape sits in the source.
 const evm = (digit) => `0x${digit.repeat(40)}`;
@@ -132,4 +133,17 @@ test('the client maps Worker answers to error codes', async () => {
   await assert.rejects(make(answer(401)).prices(['starknet:0x1']), { code: 'unauthorized' });
   await assert.rejects(make(async () => { throw new Error('down'); }).prices(['starknet:0x1']), { code: 'offline' });
   assert.deepEqual(await make(answer(200, { prices: { a: 1 } })).prices(['a']), { a: 1 });
+});
+
+test('Investments splits the newest broker values and the crypto total, and names what has no rate', async () => {
+  const accounts = [{ id: 'b', name: 'Broker A', kind: 'broker' }, { id: 'c', name: 'Broker B', kind: 'broker' }];
+  const batches = [
+    { id: '1', account: 'b', balances: [{ asOf: '2026-10-31', currency: 'EUR', amount: 100 }, { asOf: '2026-11-30', currency: 'EUR', amount: 300 }] },
+    { id: '2', account: 'c', balances: [{ asOf: '2026-11-30', currency: 'XXX', amount: 5 }] },
+  ];
+  const convert = async ({ amount, currency }) => (currency === 'XXX' ? { unavailable: true } : { amount });
+  const { split } = await loadSeries({ accounts, batches, crypto: { amount: 700, currency: 'USD', asOf: '2026-12-08' }, convert,
+    displayCurrency: 'EUR', formatAmount: (amount) => String(amount) });
+  assert.deepEqual(split.slices.map(({ label, amount }) => [label, amount]), [['Crypto', 700], ['Broker A', 300]]);
+  assert.deepEqual(split.missing, ['Broker B']);
 });

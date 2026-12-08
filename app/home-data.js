@@ -24,8 +24,8 @@ async function totalLine({ id, label, points, convert, displayCurrency, formatAm
   return line;
 }
 
-// The latest dated statement value of each broker account and currency.
-function brokerPoints(accounts, batches) {
+// The latest dated statement value of each broker account and currency, named by its account.
+export function brokerPoints(accounts, batches) {
   const points = [];
   for (const account of accounts.filter(({ kind }) => kind === 'broker')) {
     const latest = new Map();
@@ -38,7 +38,7 @@ function brokerPoints(accounts, batches) {
       }
     }
     for (const [currency, point] of [...latest].sort(([a], [b]) => a.localeCompare(b))) {
-      points.push({ amount: point.amount, currency, asOf: point.asOf });
+      points.push({ amount: point.amount, currency, asOf: point.asOf, name: account.name });
     }
   }
   return points;

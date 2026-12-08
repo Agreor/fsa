@@ -309,17 +309,25 @@ async function renderCryptoSection() {
   let totalText = null;
   let currency = 'USD';
   const point = cryptoPoint(view);
-  for (const item of view.rows) item.valueText = `${item.usd.toFixed(2)} USD`;
+  for (const item of view.rows) { item.valueText = formatAmount(Math.round(item.usd * 100), 'USD'); item.valueMinor = Math.round(item.usd * 100); }
   if (point) {
     await ratesFlow.ensure([{ date: point.asOf, currency: '-' }], displayCurrency).catch(() => {});
     const converted = await rateClient.convert({ amount: point.amount, currency: 'USD' }, displayCurrency, point.asOf);
     totalText = converted.unavailable ? formatAmount(point.amount, 'USD') : formatAmount(converted.amount, displayCurrency);
     if (!converted.unavailable) {
       currency = displayCurrency;
-      for (const item of view.rows) item.valueText = formatAmount(Math.round((converted.amount * item.usd) / view.totalUsd), displayCurrency);
+      for (const item of view.rows) {
+        item.valueMinor = Math.round((converted.amount * item.usd) / view.totalUsd);
+        item.valueText = formatAmount(item.valueMinor, displayCurrency);
+      }
     }
   }
-  renderCrypto($('[data-crypto-screen]'), { config, view, totalText, partial: Boolean(point?.partial), busy: cryptoBusy,
+  // One slice per token across chains, wallets and positions; a loan counts against its token.
+  const sums = new Map();
+  for (const item of view.rows) sums.set(item.symbol, (sums.get(item.symbol) ?? 0) + item.valueMinor);
+  const byToken = [...sums].filter(([, amount]) => amount > 0).sort((a, b) => b[1] - a[1])
+    .map(([label, amount]) => ({ label, amount, text: formatAmount(amount, currency) }));
+  renderCrypto($('[data-crypto-screen]'), { config, view, byToken, totalText, partial: Boolean(point?.partial), busy: cryptoBusy,
     currency, symbols }, {
     onRemove: (field, value) => saveCrypto(changeCrypto(config, field, value, false)),
     onHide: (id) => saveCrypto(changeCrypto(config, 'hidden', id, true)),
@@ -343,7 +351,7 @@ async function refreshCrypto(force) {
   const priceDue = !scanDue && needsPrices(cache, now);
   if (cryptoBusy || (!scanDue && !priceDue) || !accessStore.get()) {
     if (!accessStore.get() && scanDue) $('#crypto-status').textContent = 'Save the access secret on the Data tab to look up crypto holdings.';
-    await renderCryptoSection(); refreshHome(); return;
+    await renderCryptoSection(); refreshHome(); refreshSeries(); return;
   }
   cryptoBusy = true;
   await renderCryptoSection();
@@ -362,7 +370,7 @@ async function refreshCrypto(force) {
     return refreshCrypto(false);
   }
   await renderCryptoSection();
-  refreshHome();
+  refreshHome(); refreshSeries();
 }
 $('#crypto-form').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -486,8 +494,10 @@ async function refreshSeries() {
     const displayCurrency = $('#currency').value;
     const points = batches.flatMap((batch) => (batch.balances ?? [])
       .map(({ asOf }) => ({ date: asOf, currency: '-' })));
+    const crypto = cryptoPoint(holdingsView(cryptoConfig(), cryptoCache()));
+    if (crypto) points.push({ date: crypto.asOf, currency: '-' });
     await ratesFlow.ensure(points, displayCurrency);
-    const data = await loadSeries({ accounts: listAccounts(), batches, displayCurrency, formatAmount,
+    const data = await loadSeries({ accounts: listAccounts(), batches, crypto, displayCurrency, formatAmount,
       convert: (amount, currency, date) => rateClient.convert(amount, currency, date) });
     if (!seriesRefresh.isCurrent(ticket)) return;
     renderSeries($('[data-series-screen]'), data);

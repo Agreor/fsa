@@ -6,8 +6,25 @@ const next = (date) => iso(Date.parse(`${date}T00:00:00Z`) + day);
 const middle = (a, b) =>
   iso(Math.floor((Date.parse(`${a}T00:00:00Z`) + Date.parse(`${b}T00:00:00Z`)) / 2 / day) * day);
 
-export async function loadSeries({ accounts, batches, convert, displayCurrency, formatAmount }) {
+import { brokerPoints } from './home-data.js';
+
+// How the investments split: each broker account's newest value and the crypto total, in the display currency.
+// A value without a rate is left out of the split and named, never counted as zero.
+async function splitOf({ accounts, batches, crypto, convert, displayCurrency, money }) {
+  const parts = new Map();
+  const missing = [];
+  for (const point of [...brokerPoints(accounts, batches), ...(crypto ? [{ ...crypto, name: 'Crypto' }] : [])]) {
+    const converted = await convert({ amount: point.amount, currency: point.currency }, displayCurrency, point.asOf);
+    if (converted.unavailable) { missing.push(point.name); continue; }
+    parts.set(point.name, (parts.get(point.name) ?? 0) + converted.amount);
+  }
+  const slices = [...parts].map(([label, amount]) => ({ label, amount, text: money(amount) })).sort((a, b) => b.amount - a.amount);
+  return { slices, missing: [...new Set(missing)] };
+}
+
+export async function loadSeries({ accounts, batches, crypto = null, convert, displayCurrency, formatAmount }) {
   const money = (amount) => formatAmount(amount, displayCurrency);
+  const split = await splitOf({ accounts, batches, crypto, convert, displayCurrency, money });
   const result = [];
   for (const account of accounts.filter(({ kind }) => kind === 'broker')) {
     const periods = [];
@@ -62,5 +79,5 @@ export async function loadSeries({ accounts, batches, convert, displayCurrency, 
     }
     result.push({ id: account.id, name: account.name, periods: rows, gaps, notes });
   }
-  return { accounts: result };
+  return { accounts: result, split };
 }
