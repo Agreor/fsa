@@ -1,4 +1,4 @@
-import { line } from './charts.js';
+import { line, shares } from './charts.js';
 
 const el = (doc, tag, text) => {
   const node = doc.createElement(tag);
@@ -10,6 +10,9 @@ export function renderSeries(root, data) {
   const doc = root.ownerDocument;
   const box = root.querySelector('#series-body');
   box.replaceChildren();
+  const { slices, missing } = data.split ?? { slices: [], missing: [] };
+  if (slices.length > 1) box.append(shares(doc, slices, { caption: 'How the investments split, at their newest values' }));
+  if (missing.length) box.append(el(doc, 'p', `Left out of the split, no exchange rate: ${missing.join(', ')}.`));
   if (!data.accounts.length) { box.append(el(doc, 'p', 'No broker accounts yet.')); return; }
   for (const account of data.accounts) {
     box.append(el(doc, 'h3', account.name));

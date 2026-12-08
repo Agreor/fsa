@@ -1,4 +1,4 @@
-import { el, tiles } from './charts.js';
+import { el, tiles, shares } from './charts.js';
 
 const CHAINS = { ethereum: 'Ethereum', arbitrum: 'Arbitrum', base: 'Base', starknet: 'Starknet' };
 const FAILED = { offline: 'offline', unauthorized: 'access secret not accepted', unavailable: 'server not set up',
@@ -37,6 +37,7 @@ export function renderCrypto(root, data, handlers) {
     body.append(tiles(doc, [{ label: 'Crypto', value: data.partial ? `at least ${data.totalText}` : data.totalText,
       note: `prices from DefiLlama, ${view.pricedAt?.slice(0, 10) ?? 'not yet'}` }]));
   }
+  if (data.byToken.length > 1) body.append(shares(doc, data.byToken, { caption: 'Crypto by token, all chains and positions together' }));
   if (view.rows.length) {
     const wrap = el(doc, 'div', undefined, 'grid-scroll');
     const table = el(doc, 'table', undefined, 'grid');
