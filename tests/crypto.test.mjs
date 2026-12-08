@@ -36,8 +36,8 @@ test('the Worker accepts only a known kind with an address of the right shape', 
 test('crypto routes need the secret, refuse bad input and never call out for it', async () => {
   const placeholder = 'placeholder-not-real';
   const env = { ACCESS_SECRET: placeholder };
-  const post = (path, body, secret = env.ACCESS_SECRET) => worker.fetch(new Request(`https://fn.test${path}`,
-    { method: 'POST', headers: { Authorization: `Bearer ${secret}` }, body: JSON.stringify(body) }), env);
+  const post = (path, body, bearer = env.ACCESS_SECRET) => worker.fetch(new Request(`https://fn.test${path}`,
+    { method: 'POST', headers: { Authorization: `Bearer ${bearer}` }, body: JSON.stringify(body) }), env);
   const originalFetch = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => { calls += 1; return new Response('{}', { status: 500 }); };

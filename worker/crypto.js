@@ -1,5 +1,5 @@
 // Crypto holdings for a public address, read from free keyless services so the phone never contacts them itself.
-// Holdings: Ethereum from Blockscout; Arbitrum and Base from their public nodes against Uniswap's token list; Starknet
+// Holdings: Ethereum, Arbitrum and Base from their public nodes against Uniswap's token list; Starknet
 // from a public node against AVNU's verified token list; Vesu positions from Vesu's API; delegation pools from the pool
 // contract. Prices: DefiLlama only. Nothing is stored here: an address passes through and is gone.
 
@@ -8,7 +8,16 @@ const EVM = /^0x[0-9a-fA-F]{40}$/;
 const STARK = /^0x[0-9a-fA-F]{1,64}$/;
 const NATIVE = `0x${'0'.repeat(40)}`;
 const MULTICALL = '0xcA11bde05977b3631167028862bE2a173976CA11'; // pii-ok: Multicall3, the same public contract on every EVM chain
-const L2 = { arbitrum: { chainId: 42161, rpc: 'https://arb1.arbitrum.io/rpc' }, base: { chainId: 8453, rpc: 'https://mainnet.base.org' } };
+// Blockscout did not answer the deployed Worker for Ethereum, so every EVM chain uses a public node.
+const EVM_CHAINS = { ethereum: { chainId: 1, rpc: 'https://ethereum-rpc.publicnode.com' },
+  arbitrum: { chainId: 42161, rpc: 'https://arb1.arbitrum.io/rpc' }, base: { chainId: 8453, rpc: 'https://mainnet.base.org' } };
+// Lido tokens missing from Uniswap's list. shortcut: a token outside both lists is not seen; add it here when one is missed.
+const EXTRA = {
+  1: [{ address: '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84', symbol: 'stETH', decimals: 18 }, // pii-ok: Lido stETH contract
+    { address: '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0', symbol: 'wstETH', decimals: 18 }], // pii-ok: Lido wstETH contract
+  42161: [{ address: '0x5979D7b546E38E414F7E9822514be443A4800529', symbol: 'wstETH', decimals: 18 }], // pii-ok: Lido wstETH on Arbitrum
+  8453: [{ address: '0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452', symbol: 'wstETH', decimals: 18 }], // pii-ok: Lido wstETH on Base
+};
 const STARK_RPC = 'https://starknet-rpc.publicnode.com';
 // Starknet selectors are keccak256(name) truncated to 250 bits; checked against the live contracts on 2026-12-08.
 const SEL = {
@@ -45,18 +54,6 @@ const rpc = (url, calls) => getJson(url, { method: 'POST', headers: { 'content-t
 const amount = (raw, decimals) => Number(raw) / 10 ** Number(decimals);
 const row = (chain, symbol, contract, value, extra = {}) => ({ chain, symbol, contract, amount: value, ...extra });
 
-async function ethereum(address) {
-  const base = `https://eth.blockscout.com/api/v2/addresses/${address}`;
-  const [info, tokens] = await Promise.all([getJson(base), getJson(`${base}/token-balances`)]);
-  const rows = [row('ethereum', 'ETH', NATIVE, amount(info.coin_balance ?? 0, 18))];
-  for (const t of Array.isArray(tokens) ? tokens : []) {
-    if (t.token?.type === 'ERC-20' && t.token.address_hash) {
-      rows.push(row('ethereum', t.token.symbol ?? '?', t.token.address_hash, amount(t.value ?? 0, t.token.decimals ?? 18)));
-    }
-  }
-  return rows;
-}
-
 // Multicall3 aggregate3((address target, bool allowFailure, bytes callData)[]): one eth_call reads every balance.
 const word = (hex) => hex.replace(/^0x/, '').padStart(64, '0');
 export function encodeBalanceCalls(tokens, address) {
@@ -79,9 +76,9 @@ export function decodeBalances(hex, count) {
   });
 }
 
-async function layer2(kind, address) {
-  const { chainId, rpc: url } = L2[kind];
-  const list = (await getJson('https://tokens.uniswap.org')).tokens.filter((t) => t.chainId === chainId);
+async function evmChain(kind, address) {
+  const { chainId, rpc: url } = EVM_CHAINS[kind];
+  const list = [...(await getJson('https://tokens.uniswap.org')).tokens.filter((t) => t.chainId === chainId), ...EXTRA[chainId]];
   const [native, call] = await rpc(url, [
     { jsonrpc: '2.0', id: 0, method: 'eth_getBalance', params: [address, 'latest'] },
     { jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: MULTICALL, data: encodeBalanceCalls(list.map((t) => t.address), address) }, 'latest'] },
@@ -160,8 +157,7 @@ async function pool(address, poolAddress) {
 }
 
 export async function holdings(body) {
-  if (body.kind === 'ethereum') return { rows: await ethereum(body.address) };
-  if (body.kind in L2) return { rows: await layer2(body.kind, body.address) };
+  if (body.kind in EVM_CHAINS) return { rows: await evmChain(body.kind, body.address) };
   if (body.kind === 'starknet') return { rows: await starknet(body.address) };
   if (body.kind === 'vesu') return vesu(body.address);
   return { rows: await pool(body.address, body.pool) };
