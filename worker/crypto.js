@@ -11,12 +11,28 @@ const MULTICALL = '0xcA11bde05977b3631167028862bE2a173976CA11'; // pii-ok: Multi
 // Blockscout did not answer the deployed Worker for Ethereum, so every EVM chain uses a public node.
 const EVM_CHAINS = { ethereum: { chainId: 1, rpc: 'https://ethereum-rpc.publicnode.com' },
   arbitrum: { chainId: 42161, rpc: 'https://arb1.arbitrum.io/rpc' }, base: { chainId: 8453, rpc: 'https://mainnet.base.org' } };
-// Lido tokens missing from Uniswap's list. shortcut: a token outside both lists is not seen; add it here when one is missed.
+// ETH staking tokens missing from Uniswap's list; each checked on-chain and priced by DefiLlama on 2026-12-08.
+// shortcut: a token outside both lists is not seen; add it here when one is missed.
+const token = (symbol, address) => ({ symbol, address, decimals: 18 });
 const EXTRA = {
-  1: [{ address: '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84', symbol: 'stETH', decimals: 18 }, // pii-ok: Lido stETH contract
-    { address: '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0', symbol: 'wstETH', decimals: 18 }], // pii-ok: Lido wstETH contract
-  42161: [{ address: '0x5979D7b546E38E414F7E9822514be443A4800529', symbol: 'wstETH', decimals: 18 }], // pii-ok: Lido wstETH on Arbitrum
-  8453: [{ address: '0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452', symbol: 'wstETH', decimals: 18 }], // pii-ok: Lido wstETH on Base
+  1: [token('stETH', '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84'), // pii-ok: Lido
+    token('wstETH', '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0'), // pii-ok: Lido
+    token('rETH', '0xae78736Cd615f374D3085123A210448E74Fc6393'), // pii-ok: Rocket Pool
+    token('weETH', '0xCd5fE23C85820F7B72D0926FC9b05b43E359b7ee'), // pii-ok: ether.fi
+    token('eETH', '0x35fA164735182de50811E8e2E824cFb9B6118ac2'), // pii-ok: ether.fi
+    token('ezETH', '0xbf5495Efe5DB9ce00f80364C8B423567e58d2110'), // pii-ok: Renzo
+    token('sfrxETH', '0xac3E018457B222d93114458476f3E3416Abbe38F'), // pii-ok: Frax
+    token('ETHx', '0xA35b1B31Ce002FBF2058D22F30f95D405200A15b'), // pii-ok: Stader
+    token('osETH', '0xf1C9acDc66974dFB6dEcB12aA385b9cD01190E38'), // pii-ok: StakeWise
+    token('rsETH', '0xA1290d69c65A6Fe4DF752f95823fae25cB99e5A7')], // pii-ok: Kelp
+  42161: [token('wstETH', '0x5979D7b546E38E414F7E9822514be443A4800529'), // pii-ok: Lido
+    token('rETH', '0xEC70Dcb4A1EFa46b8F2D97C310C9c4790ba5ffA8'), // pii-ok: Rocket Pool
+    token('weETH', '0x35751007a407ca6FEFfE80b3cB397736D2cf4dbe'), // pii-ok: ether.fi
+    token('ezETH', '0x2416092f143378750bb29b79eD961ab195CcEea5')], // pii-ok: Renzo
+  8453: [token('wstETH', '0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452'), // pii-ok: Lido
+    token('rETH', '0xB6fe221Fe9EeF5aBa221c348bA20A1Bf5e73624c'), // pii-ok: Rocket Pool
+    token('weETH', '0x04C0599Ae5A44757c0af6F9eC3b93da8976c150A'), // pii-ok: ether.fi
+    token('ezETH', '0x2416092f143378750bb29b79eD961ab195CcEea5')], // pii-ok: Renzo
 };
 const STARK_RPC = 'https://starknet-rpc.publicnode.com';
 // Starknet selectors are keccak256(name) truncated to 250 bits; checked against the live contracts on 2026-12-08.
