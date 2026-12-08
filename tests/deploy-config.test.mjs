@@ -17,7 +17,7 @@ test('Worker-first routes do not capture static app files', async () => {
   const text = await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
   const config = JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
   const routes = config.assets.run_worker_first;
-  assert.deepEqual(routes, ['/rates', '/classify']);
+  assert.deepEqual(routes, ['/rates', '/classify', '/crypto/holdings', '/crypto/prices']);
   assert.ok(routes.every((route) => !route.includes('*')));
   const appFiles = await filesUnder('app');
   const srcFiles = await filesUnder('src');

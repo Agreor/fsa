@@ -97,14 +97,18 @@ const netWorthOf = (totals, lines, liabilities, money) => {
   return { amount, text: money(amount), partial: assetsPartial || liabilities.partial, bound };
 };
 
-export async function loadHome({ accounts, rows, batches = [], entries = [], makeBalances, convert,
+export async function loadHome({ accounts, rows, batches = [], entries = [], crypto = null, makeBalances, convert,
   displayCurrency, formatAmount }) {
   const money = (amount) => formatAmount(amount, displayCurrency);
   const liabilities = await cardDebt({ accounts, rows, batches, convert, displayCurrency });
   const totals = new Map(); // id -> amount in the display currency (minor units), for the charts
   const common = { convert, displayCurrency, formatAmount, totals };
   const investments = await totalLine({ id: 'investments', label: 'Total investments',
-    points: brokerPoints(accounts, batches), ...common });
+    points: [...brokerPoints(accounts, batches), ...(crypto ? [crypto] : [])], ...common });
+  if (crypto?.partial) { // a crypto lookup failed: the total leaves that holding out
+    investments.partial = true;
+    investments.note = [investments.note, 'Crypto: a lookup failed, see Investments'].filter(Boolean).join('; ');
+  }
   const pension = await totalLine({ id: 'pension', label: 'Total pension and insurance',
     points: entryPoints(entries), ...common });
   const month = latestMonth(rows);

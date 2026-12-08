@@ -51,6 +51,10 @@ import { createChecksData, createChecksActions, parseAmount } from './checks-dat
 import { renderChecks } from './checks-screen.js';
 import { renderBackup } from './backup-screen.js';
 import { createClassifierClient } from './src/classifier.js';
+import { createCryptoClient } from './src/crypto.js';
+import { emptyConfig, configProblem, change as changeCrypto, needsScan, needsPrices, scan as scanCrypto, priceUp,
+  holdingsView, cryptoPoint, idOf } from './src/crypto-holdings.js';
+import { renderCrypto } from './crypto-screen.js';
 import { createClassifyFlow } from './classify-data.js';
 import { renderClassify } from './classify-screen.js';
 
@@ -67,6 +71,13 @@ const pdfPassword = createAccessSecret(storage, PDF_PASSWORD_KEY); // opt-in; ne
 const currencySetting = createCurrencySetting(storage);
 const rateClient = createRateClient({ fetch: (...args) => fetch(...args), baseUrl: '.',
   getSecret: () => accessStore.get() });
+const cryptoClient = createCryptoClient({ fetch: (...args) => fetch(...args), baseUrl: '.', getSecret: () => accessStore.get() });
+// Addresses are settings (kept in the backup); the last lookup is a cache, rebuilt when missing.
+const CRYPTO_KEY = 'fsa.crypto';
+const CRYPTO_CACHE_KEY = 'fsa.crypto-cache';
+const readJson = (key) => { try { return JSON.parse(storage.getItem(key)); } catch { return null; } };
+const cryptoConfig = () => { const value = readJson(CRYPTO_KEY); return value && !configProblem(value) ? value : emptyConfig(); };
+const cryptoCache = () => readJson(CRYPTO_CACHE_KEY);
 const ratesFlow = createRatesFlow({ client: rateClient, hasSecret: () => Boolean(accessStore.get()) });
 const conversion = createLatest();
 const monthRefresh = createLatest();
@@ -289,6 +300,75 @@ entriesForm.addEventListener('submit', async (event) => {
     refreshHome();
   } catch (error) { $('#entries-status').textContent = `Could not save: ${error.message}`; }
 });
+let cryptoBusy = false;
+async function renderCryptoSection() {
+  const config = cryptoConfig();
+  const view = holdingsView(config, cryptoCache());
+  const displayCurrency = $('#currency').value;
+  const symbols = Object.fromEntries((cryptoCache()?.rows ?? []).map((item) => [idOf(item.chain, item.contract), item.symbol]));
+  let totalText = null;
+  let currency = 'USD';
+  const point = cryptoPoint(view);
+  for (const item of view.rows) item.valueText = `${item.usd.toFixed(2)} USD`;
+  if (point) {
+    await ratesFlow.ensure([{ date: point.asOf, currency: '-' }], displayCurrency).catch(() => {});
+    const converted = await rateClient.convert({ amount: point.amount, currency: 'USD' }, displayCurrency, point.asOf);
+    totalText = converted.unavailable ? formatAmount(point.amount, 'USD') : formatAmount(converted.amount, displayCurrency);
+    if (!converted.unavailable) {
+      currency = displayCurrency;
+      for (const item of view.rows) item.valueText = formatAmount(Math.round((converted.amount * item.usd) / view.totalUsd), displayCurrency);
+    }
+  }
+  renderCrypto($('[data-crypto-screen]'), { config, view, totalText, partial: Boolean(point?.partial), busy: cryptoBusy,
+    currency, symbols }, {
+    onRemove: (field, value) => saveCrypto(changeCrypto(config, field, value, false)),
+    onHide: (id) => saveCrypto(changeCrypto(config, 'hidden', id, true)),
+    onUnhide: (id) => saveCrypto(changeCrypto(config, 'hidden', id, false)),
+    onRefresh: () => refreshCrypto(true),
+  });
+}
+function saveCrypto({ config, error }) {
+  if (error) { $('#crypto-status').textContent = error; return false; }
+  try { storage.setItem(CRYPTO_KEY, JSON.stringify(config)); } catch (failure) { $('#crypto-status').textContent = `Could not save: ${failure.message}`; return false; }
+  if (!cryptoBusy) $('#crypto-status').textContent = ''; // mid-check, keep the progress message
+  refreshCrypto(false);
+  return true;
+}
+// Holdings are read again monthly or when the addresses change, prices daily; force does both now.
+async function refreshCrypto(force) {
+  const config = cryptoConfig();
+  const cache = cryptoCache();
+  const now = Date.now();
+  const scanDue = config.evm.length + config.starknet.length > 0 && (force || needsScan(config, cache, now));
+  const priceDue = !scanDue && needsPrices(cache, now);
+  if (cryptoBusy || (!scanDue && !priceDue) || !accessStore.get()) {
+    if (!accessStore.get() && scanDue) $('#crypto-status').textContent = 'Save the access secret on the Data tab to look up crypto holdings.';
+    await renderCryptoSection(); refreshHome(); return;
+  }
+  cryptoBusy = true;
+  await renderCryptoSection();
+  $('#crypto-status').textContent = scanDue ? 'Checking holdings and prices…' : 'Updating prices…';
+  try {
+    const next = scanDue ? await scanCrypto(config, cryptoClient, now, cache) : await priceUp(cache, cryptoClient, now);
+    storage.setItem(CRYPTO_CACHE_KEY, JSON.stringify(next));
+    $('#crypto-status').textContent = '';
+  } catch (error) {
+    $('#crypto-status').textContent = `Could not update crypto: ${error.code ?? error.message}. The last figures stay.`;
+  } finally {
+    cryptoBusy = false;
+  }
+  // An address added while this check ran is checked now rather than at the next open.
+  if (JSON.stringify(cryptoConfig()) !== JSON.stringify(config) && needsScan(cryptoConfig(), cryptoCache(), Date.now())) {
+    return refreshCrypto(false);
+  }
+  await renderCryptoSection();
+  refreshHome();
+}
+$('#crypto-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.target.elements;
+  if (saveCrypto(changeCrypto(cryptoConfig(), form.field.value, form.address.value, true))) form.address.value = '';
+});
 const homeRefresh = createLatest();
 async function refreshHome() {
   const ticket = homeRefresh.next();
@@ -299,8 +379,11 @@ async function refreshHome() {
     const entryList = await entries.list();
     const points = [...batches.flatMap((batch) => batch.balances ?? []), ...entryList]
       .map(({ asOf }) => ({ date: asOf, currency: '-' }));
+    const cryptoDate = cryptoCache()?.pricedAt?.slice(0, 10);
+    if (cryptoDate) points.push({ date: cryptoDate, currency: '-' });
     await ratesFlow.ensure([...rows, ...monthEndRow(monthsWithRows(rows)[0]), ...points], displayCurrency);
-    const data = await loadHome({ accounts: listAccounts(), rows, batches, entries: entryList,
+    const crypto = cryptoPoint(holdingsView(cryptoConfig(), cryptoCache()));
+    const data = await loadHome({ accounts: listAccounts(), rows, batches, entries: entryList, crypto,
       makeBalances,
       convert: (amount, currency, date) => rateClient.convert(amount, currency, date),
       displayCurrency, formatAmount });
@@ -495,6 +578,7 @@ async function refreshCards() {
 }
 async function refreshMonth() {
   refreshHome();
+  renderCryptoSection().catch(() => {});
   refreshEntries();
   refreshDashboard();
   refreshSeries();
@@ -806,6 +890,7 @@ for (const node of document.querySelectorAll('[data-tab-button]')) {
 let startTab = 'home';
 try { startTab = storage.getItem(TAB_KEY) || 'home'; } catch { /* default tab */ }
 showTab(document.querySelector(`[data-tab-button="${startTab}"]`) ? startTab : 'home');
+refreshCrypto(false).catch(() => {});
 
 
 // Trips give a card charge its category: same amount, within two days, nearest first. Categories the
