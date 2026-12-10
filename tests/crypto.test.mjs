@@ -5,6 +5,7 @@ import { encodeBalanceCalls, decodeBalances, validRequest } from '../worker/cryp
 import { emptyConfig, change, configProblem, needsScan, needsPrices, scan, holdingsView, cryptoPoint, idOf }
   from '../src/crypto-holdings.js';
 import { createCryptoClient } from '../src/crypto.js';
+import { loadHome } from '../app/home-data.js';
 import { loadSeries } from '../app/series-data.js';
 
 // Synthetic addresses, built so no real address shape sits in the source.
@@ -72,8 +73,9 @@ test('holdings are read monthly or when addresses change, prices daily', () => {
   assert.equal(needsScan(config, null, 0), true);
   const now = Date.parse('2026-12-08T00:00:00Z');
   const cache = { scannedAt: new Date(now - 29 * DAY).toISOString(), configKey: JSON.stringify([[], ['0x1'], []]),
-    rows: [{}], pricedAt: new Date(now - DAY / 2).toISOString() };
+    rows: [{}], vesuReceipts: {}, pricedAt: new Date(now - DAY / 2).toISOString() };
   assert.equal(needsScan(config, cache, now), false);
+  assert.equal(needsScan(config, { ...cache, vesuReceipts: undefined }, now), true);
   assert.equal(needsScan(config, { ...cache, scannedAt: new Date(now - 30 * DAY).toISOString() }, now), true);
   assert.equal(needsScan(change(config, 'pools', '0x2', true).config, cache, now), true);
   assert.equal(needsPrices(cache, now), false);
@@ -100,7 +102,7 @@ test('the view drops receipts, hidden tokens, dust and unpriced tokens, and coun
   assert.deepEqual(view.rows.map(({ symbol, usd }) => [symbol, usd]), [['ETH', 2000], ['STRK', 5], ['USDC', -50]]);
   assert.equal(view.totalUsd, 1955);
   assert.deepEqual([view.hiddenByYou, view.dust, view.unpriced], [1, 1, 1]);
-  assert.deepEqual(cryptoPoint(view), { amount: 195500, currency: 'USD', asOf: '2026-12-08', partial: false });
+  assert.deepEqual(cryptoPoint(view), { amount: 195500, currency: 'USD', asOf: '2026-12-08', partial: true });
 });
 
 test('a failed lookup is kept as a note and makes the total partial; the rest still counts', async () => {
@@ -146,4 +148,67 @@ test('Investments splits the newest broker values and the crypto total, and name
     displayCurrency: 'EUR', formatAmount: (amount) => String(amount) });
   assert.deepEqual(split.slices.map(({ label, amount }) => [label, amount]), [['Crypto', 700], ['Broker A', 300]]);
   assert.deepEqual(split.missing, ['Broker B']);
+});
+
+const valuationDate = Date.parse('2026-12-08T00:00:00Z');
+const valuationConfig = { ...emptyConfig(), starknet: ['0x1'] };
+const receipt = { chain: 'starknet', contract: '0xa', symbol: 'vTOKEN', amount: 100 };
+const collateral = { chain: 'starknet', contract: '0xb', symbol: 'ASSET', amount: 100, label: 'Vesu lent' };
+const borrowing = { chain: 'starknet', contract: '0xc', symbol: 'LOAN', amount: 40, label: 'Vesu borrowed', debt: true };
+const valuationClient = ({ unavailable = false, closed = false, omit = [] } = {}) => ({
+  async holdings(kind) {
+    if (kind === 'starknet') return { rows: [receipt], receipts: [] };
+    if (unavailable) throw new Error('Vesu unavailable');
+    return closed ? { rows: [], receipts: [] } : { rows: [collateral, borrowing], receipts: [receipt.contract] };
+  },
+  async prices(ids) { return Object.fromEntries(ids.filter((id) => !omit.includes(id)).map((id) => [id, 1])); },
+});
+
+test('a failed Vesu refresh carries the receipt exclusions with the last known positions', async () => {
+  const healthy = await scan(valuationConfig, valuationClient(), valuationDate);
+  const view = (cache) => cryptoPoint(holdingsView(valuationConfig, cache));
+  assert.equal(view(healthy).amount, 6000);
+  const failed = await scan(valuationConfig, valuationClient({ unavailable: true }), valuationDate + DAY, healthy);
+  assert.equal(view(failed).amount, 6000);
+  assert.equal(view(failed).partial, true);
+
+  const recovered = await scan(valuationConfig, valuationClient({ closed: true }), valuationDate + 2 * DAY, failed);
+  assert.equal(view(recovered).amount, 10000); // a token no longer identified as a receipt counts normally
+  assert.equal(view(recovered).partial, false);
+  const removed = await scan(emptyConfig(), valuationClient(), valuationDate + 2 * DAY, failed);
+  assert.deepEqual(removed.vesuReceipts, {});
+  assert.equal(removed.rows.length, 0);
+});
+
+test('without receipt information, an outage excludes only the affected wallet’s raw Starknet rows', async () => {
+  const config = { ...valuationConfig, starknet: ['0x1', '0x2'] };
+  const client = valuationClient({ unavailable: true });
+  const holdings = client.holdings;
+  client.holdings = (kind, address) => address === '0x2' ? valuationClient({ closed: true }).holdings(kind) : holdings(kind);
+  const cache = await scan(config, client, valuationDate);
+  const view = holdingsView(config, cache);
+  assert.deepEqual(view.rows.map(({ symbol }) => symbol), [receipt.symbol]);
+  assert.equal(view.totalUsd, 100);
+  assert.equal(cryptoPoint(view).partial, true);
+});
+
+test('missing loan prices reach Home and Investments as partial without a lower bound', async () => {
+  const loan = idOf('starknet', borrowing.contract);
+  const stash = { accounts: [], rows: [], convert: async ({ amount }) => ({ amount }),
+    displayCurrency: 'USD', formatAmount: String };
+  for (const [omit, amount] of [[[loan], 10000], [[loan, idOf('starknet', collateral.contract)], null]]) {
+    const cache = await scan(valuationConfig, valuationClient({ omit }), valuationDate);
+    const crypto = cryptoPoint(holdingsView(valuationConfig, cache));
+    assert.equal(crypto.amount, amount);
+    assert.equal(crypto.partial, true);
+    const home = await loadHome({ ...stash, crypto });
+    const investment = home.lines.find(({ id }) => id === 'investments');
+    assert.equal(investment.partial, true);
+    assert.match(investment.note, /incomplete/);
+    assert.equal(home.netWorth?.bound ?? null, null);
+    assert.equal(home.netWorth?.amount ?? null, amount);
+    const { split } = await loadSeries({ ...stash, batches: [], crypto });
+    assert.equal(split.cryptoPartial, true);
+    assert.equal(split.slices[0]?.amount ?? null, amount);
+  }
 });

@@ -34,8 +34,8 @@ export function renderCrypto(root, data, handlers) {
   if (!entries.length) { body.append(el(doc, 'p', 'Add a public address to see what it holds. Never enter a private key or seed phrase.', 'note')); return; }
   const { view } = data;
   if (view.scannedAt) {
-    body.append(tiles(doc, [{ label: 'Crypto', value: data.partial ? `at least ${data.totalText}` : data.totalText,
-      note: `prices from DefiLlama, ${view.pricedAt?.slice(0, 10) ?? 'not yet'}` }]));
+    body.append(tiles(doc, [{ label: 'Crypto', value: data.totalText ?? (data.partial ? 'unknown' : '-'),
+      note: `${data.partial ? 'partial: ' : ''}prices from DefiLlama, ${view.pricedAt?.slice(0, 10) ?? 'not yet'}` }]));
   }
   if (data.byToken.length > 1) body.append(shares(doc, data.byToken, { caption: 'Crypto by token, all chains and positions together' }));
   if (view.rows.length) {

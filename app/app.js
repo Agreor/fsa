@@ -310,7 +310,7 @@ async function renderCryptoSection() {
   let currency = 'USD';
   const point = cryptoPoint(view);
   for (const item of view.rows) { item.valueText = formatAmount(Math.round(item.usd * 100), 'USD'); item.valueMinor = Math.round(item.usd * 100); }
-  if (point) {
+  if (point && point.amount !== null) {
     await ratesFlow.ensure([{ date: point.asOf, currency: '-' }], displayCurrency).catch(() => {});
     const converted = await rateClient.convert({ amount: point.amount, currency: 'USD' }, displayCurrency, point.asOf);
     totalText = converted.unavailable ? formatAmount(point.amount, 'USD') : formatAmount(converted.amount, displayCurrency);

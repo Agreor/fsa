@@ -8,16 +8,20 @@ export function renderHome(root, data) {
   box.replaceChildren();
   const [cash, investments, pension] = data.lines;
   if (!data.netWorth) {
+    if (investments.unbounded) {
+      box.append(el(doc, 'p', 'Net worth is unavailable. Crypto holdings or prices are incomplete; see Investments.'));
+      return;
+    }
     box.append(el(doc, 'p', 'Nothing imported yet. Import a statement in the Data tab to see your totals.'));
     return;
   }
 
   const line = (item) => ({ label: item.id === 'cash' ? 'Cash on hand' : item.label.replace('Total ', '').replace(/^./, (c) => c.toUpperCase()),
-    value: item.value === null ? '-' : item.partial ? `at least ${item.value}` : item.value,
+    value: item.value === null ? '-' : item.partial && !item.unbounded ? `at least ${item.value}` : item.value,
     note: [item.asOf ? `as of ${item.asOf}` : '', item.note ?? ''].filter(Boolean).join(' · ') || undefined });
   box.append(el(doc, 'h3', 'Net worth'));
   box.append(tiles(doc, [{ label: 'Net worth', value: data.netWorth.bound ? `at ${data.netWorth.bound} ${data.netWorth.text}` : data.netWorth.text,
-    note: data.netWorth.partial && !data.netWorth.bound ? 'incomplete: some assets and some card debt are unknown' : 'assets minus card debt' }]));
+    note: data.netWorth.partial && !data.netWorth.bound ? 'incomplete: some values are missing or stale' : 'assets minus card debt' }]));
   const debt = data.liabilities;
   box.append(tiles(doc, [line(cash), line(investments), line(pension),
     { label: 'Card debt', value: debt.partial && !debt.amount ? 'unknown' : debt.text, note: debt.note ?? 'what the cards owe, subtracted above' }]));

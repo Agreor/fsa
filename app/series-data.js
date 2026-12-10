@@ -13,13 +13,13 @@ import { brokerPoints } from './home-data.js';
 async function splitOf({ accounts, batches, crypto, convert, displayCurrency, money }) {
   const parts = new Map();
   const missing = [];
-  for (const point of [...brokerPoints(accounts, batches), ...(crypto ? [{ ...crypto, name: 'Crypto' }] : [])]) {
+  for (const point of [...brokerPoints(accounts, batches), ...(crypto && crypto.amount !== null ? [{ ...crypto, name: 'Crypto' }] : [])]) {
     const converted = await convert({ amount: point.amount, currency: point.currency }, displayCurrency, point.asOf);
     if (converted.unavailable) { missing.push(point.name); continue; }
     parts.set(point.name, (parts.get(point.name) ?? 0) + converted.amount);
   }
   const slices = [...parts].map(([label, amount]) => ({ label, amount, text: money(amount) })).sort((a, b) => b.amount - a.amount);
-  return { slices, missing: [...new Set(missing)] };
+  return { slices, missing: [...new Set(missing)], ...(crypto?.partial ? { cryptoPartial: true } : {}) };
 }
 
 export async function loadSeries({ accounts, batches, crypto = null, convert, displayCurrency, formatAmount }) {
