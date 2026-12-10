@@ -93,7 +93,8 @@ const netWorthOf = (totals, lines, liabilities, money) => {
   const amount = known.reduce((sum, { id }) => sum + totals.get(id), 0) - liabilities.amount;
   // A missing asset makes the figure a floor ("at least"); a missing debt makes it a ceiling ("at most"); both: neither.
   const assetsPartial = lines.some((line) => line.partial);
-  const bound = assetsPartial === liabilities.partial ? null : assetsPartial ? 'least' : 'most';
+  const bound = lines.some((line) => line.unbounded) || assetsPartial === liabilities.partial
+    ? null : assetsPartial ? 'least' : 'most';
   return { amount, text: money(amount), partial: assetsPartial || liabilities.partial, bound };
 };
 
@@ -104,10 +105,11 @@ export async function loadHome({ accounts, rows, batches = [], entries = [], cry
   const totals = new Map(); // id -> amount in the display currency (minor units), for the charts
   const common = { convert, displayCurrency, formatAmount, totals };
   const investments = await totalLine({ id: 'investments', label: 'Total investments',
-    points: [...brokerPoints(accounts, batches), ...(crypto ? [crypto] : [])], ...common });
-  if (crypto?.partial) { // a crypto lookup failed: the total leaves that holding out
+    points: [...brokerPoints(accounts, batches), ...(crypto && crypto.amount !== null ? [crypto] : [])], ...common });
+  if (crypto?.partial) {
     investments.partial = true;
-    investments.note = [investments.note, 'Crypto: a lookup failed, see Investments'].filter(Boolean).join('; ');
+    investments.unbounded = true; // the missing crypto may be an asset or a debt
+    investments.note = [investments.note === 'No data yet' ? null : investments.note, 'Crypto: holdings or prices are incomplete, see Investments'].filter(Boolean).join('; ');
   }
   const pension = await totalLine({ id: 'pension', label: 'Total pension and insurance',
     points: entryPoints(entries), ...common });

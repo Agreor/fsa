@@ -42,6 +42,7 @@ const age = (iso, now) => (iso ? now - Date.parse(iso) : Infinity);
 // A check with a failed lookup is tried again after a day instead of a month.
 export const needsScan = (config, cache, now) => Boolean(config.evm.length || config.starknet.length)
   && (!cache?.scannedAt || cache.configKey !== configKey(config)
+    || (config.starknet.length > 0 && !cache.vesuReceipts)
     || age(cache.scannedAt, now) >= (cache.failures?.length ? 1 : SCAN_DAYS) * DAY);
 export const needsPrices = (cache, now) => Boolean(cache?.rows?.length) && age(cache.pricedAt, now) >= PRICE_DAYS * DAY;
 
@@ -52,18 +53,25 @@ export async function scan(config, client, now, previous = null) {
     ...config.starknet.flatMap((address) => [{ kind: 'starknet', address }, { kind: 'vesu', address },
       ...config.pools.map((pool) => ({ kind: 'pool', address, pool }))]),
   ];
-  const rows = [], receipts = [], failures = [];
+  const rows = [], failures = [], uncertainVesu = [];
+  const vesuReceipts = {};
   await Promise.all(jobs.map(async (job) => {
+    const key = jobKey(job);
     try {
       const found = await client.holdings(job.kind, job.address, job.pool);
-      rows.push(...found.rows.map((item) => ({ ...item, address: job.address, job: jobKey(job) })));
-      receipts.push(...found.receipts.map((contract) => idOf('starknet', contract)));
+      rows.push(...found.rows.map((item) => ({ ...item, address: job.address, job: key })));
+      if (job.kind === 'vesu') vesuReceipts[job.address] = found.receipts.map((contract) => idOf('starknet', contract));
     } catch (error) {
       failures.push({ kind: job.kind, pool: job.pool ?? null, code: error.code ?? 'upstream' });
-      rows.push(...(previous?.rows ?? []).filter((item) => item.job === jobKey(job)));
+      rows.push(...(previous?.rows ?? []).filter((item) => item.job === key));
+      if (job.kind === 'vesu') {
+        const known = previous?.vesuReceipts?.[job.address];
+        if (known) vesuReceipts[job.address] = known;
+        else uncertainVesu.push(job.address);
+      }
     }
   }));
-  const cache = { scannedAt: new Date(now).toISOString(), configKey: configKey(config), rows, receipts, failures, prices: {}, pricedAt: null };
+  const cache = { scannedAt: new Date(now).toISOString(), configKey: configKey(config), rows, vesuReceipts, uncertainVesu, failures, prices: {}, pricedAt: null };
   return priceUp(cache, client, now);
 }
 
@@ -79,10 +87,17 @@ export function holdingsView(config, cache) {
   const view = { rows: [], totalUsd: 0, hiddenByYou: 0, dust: 0, unpriced: 0, failures: cache?.failures ?? [],
     scannedAt: cache?.scannedAt ?? null, pricedAt: cache?.pricedAt ?? null };
   if (!cache) return view;
-  const receipts = new Set(cache.receipts ?? []);
+  // Old caches stored a flat receipt list. If one of their Vesu lookups failed,
+  // there is no way to tell which wallet's receipt list is safe before a rescan.
+  const legacyVesuFailed = !cache.vesuReceipts && view.failures.some(({ kind }) => kind === 'vesu');
+  const legacyReceipts = new Set(cache.receipts ?? []);
+  const receiptsByAddress = new Map(Object.entries(cache.vesuReceipts ?? {}).map(([address, ids]) => [address, new Set(ids)]));
+  const uncertainVesu = new Set(cache.uncertainVesu ?? []);
   for (const item of cache.rows) {
     const id = idOf(item.chain, item.contract);
-    if (!item.label && item.chain === 'starknet' && receipts.has(id)) continue;
+    if (!item.label && item.chain === 'starknet'
+      && (legacyVesuFailed || uncertainVesu.has(item.address)
+        || (receiptsByAddress.get(item.address) ?? legacyReceipts).has(id))) continue;
     if (!(item.amount > 0)) continue;
     if (config.hidden.includes(id)) { view.hiddenByYou += 1; continue; }
     const price = cache.prices?.[id];
@@ -96,8 +111,10 @@ export function holdingsView(config, cache) {
   return view;
 }
 
-// For Investments and net worth: the total in US dollar cents on the price date, partial when a lookup failed.
+// Keep a partial result even when nothing could be valued; an unknown amount is not zero.
 export function cryptoPoint(view) {
-  if (!view.pricedAt || !view.rows.length) return null;
-  return { amount: Math.round(view.totalUsd * 100), currency: 'USD', asOf: view.pricedAt.slice(0, 10), partial: view.failures.length > 0 };
+  const partial = view.failures.length > 0 || view.unpriced > 0;
+  if (!view.pricedAt || (!view.rows.length && !partial)) return null;
+  return { amount: view.rows.length ? Math.round(view.totalUsd * 100) : null,
+    currency: 'USD', asOf: view.pricedAt.slice(0, 10), partial };
 }
