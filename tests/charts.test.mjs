@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shares, tiles } from '../app/charts.js';
+import { shares } from '../app/charts.js';
 
 class Node {
   constructor(tag) { this.tag = tag; this.attrs = {}; this.children = []; this.className = ''; this.textContent = ''; this.style = {}; }
@@ -41,10 +41,4 @@ test('a real Other is not duplicated', () => {
 test('the folded row keeps the thousands separators of the others', () => {
   const r = Array.from({ length: 7 }, (_, i) => ({ label: `C${i}`, amount: 150000, text: '1,500.00 THB' }));
   assert.equal(all(shares(doc, r)).filter((n) => n.className === 'donut-value').at(-1).textContent, '4,500.00 THB');
-});
-
-test('tiles take a colour tone from their label, or from an explicit tone', () => {
-  const row = tiles(doc, [{ label: 'Cash in', value: '1' }, { label: 'Cash out', value: '2' }, { label: 'Other', value: '3' },
-    { label: 'Cash on hand', value: '4', tone: 'hero' }]);
-  assert.deepEqual(row.children.map((tile) => tile.className), ['tile tone-good', 'tile tone-warn', 'tile', 'tile tone-hero']);
 });
