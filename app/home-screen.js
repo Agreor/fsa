@@ -19,7 +19,6 @@ export function renderHome(root, data) {
   const line = (item) => ({ label: item.id === 'cash' ? 'Cash on hand' : item.label.replace('Total ', '').replace(/^./, (c) => c.toUpperCase()),
     value: item.value === null ? '-' : item.partial && !item.unbounded ? `at least ${item.value}` : item.value,
     note: [item.asOf ? `as of ${item.asOf}` : '', item.note ?? ''].filter(Boolean).join(' · ') || undefined });
-  box.append(el(doc, 'h3', 'Net worth'));
   box.append(tiles(doc, [{ label: 'Net worth', value: data.netWorth.bound ? `at ${data.netWorth.bound} ${data.netWorth.text}` : data.netWorth.text,
     note: data.netWorth.partial && !data.netWorth.bound ? 'incomplete: some values are missing or stale' : 'assets minus card debt' }]));
   const debt = data.liabilities;

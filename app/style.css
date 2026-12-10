@@ -4,8 +4,8 @@
 :root { color-scheme: light; font-family: var(--font-sans-arial); line-height: 1.5; }
 body { color: var(--color-neutral-black); background: var(--color-neutral-cc-black-95); }
 body { margin: 0; }
-main { max-width: 52rem; margin: auto; padding: var(--spacing-24); }
-section { margin-block: var(--spacing-24); padding: var(--spacing-20); background: var(--color-neutral-white); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
+main { max-width: 52rem; margin: auto; padding: var(--spacing-8) var(--spacing-24) var(--spacing-24); }
+section { margin-block: var(--spacing-16); padding: var(--spacing-20); background: var(--color-neutral-white); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
 h1, h2, h3 { color: var(--color-identity-blue-800); }
 form, label { display: grid; gap: var(--spacing-6); }
 form { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); align-items: end; }
@@ -69,9 +69,10 @@ label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: v
 
 /* Charts: one blue for the thing measured, grey for context; text stays in text colours. */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: var(--spacing-10); margin-block: var(--spacing-10); }
-.tile { display: flex; flex-direction: column; gap: var(--spacing-2); padding: var(--spacing-10) var(--spacing-18); background: var(--color-neutral-cc-black-95); border-radius: var(--radius-sm); }
+.tile { display: flex; flex-direction: column; gap: var(--spacing-4); padding: var(--spacing-14) var(--spacing-16); background: var(--color-neutral-white); border: 1px solid var(--color-neutral-grey-200); border-radius: var(--radius-md); }
 .tile-label { color: var(--color-neutral-cc-black-40); font-size: var(--text-body-10-size); }
-.tile-value { color: var(--color-identity-blue-800); font-size: var(--text-heading-12-size); line-height: 1.2; }
+.tile-value { color: var(--color-identity-blue-800); font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+.tiles > .tile:only-child .tile-value { font-size: 2rem; }
 .tile-note { color: var(--color-neutral-cc-black-40); font-size: var(--text-body-10-size); }
 .note { color: var(--color-neutral-cc-black-40); font-size: var(--text-body-10-size); margin: var(--spacing-4) 0; }
 .chart-total { font-weight: 700; margin-block: var(--spacing-6); }
@@ -114,7 +115,7 @@ label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: v
 .segmented { display: inline-flex; gap: var(--spacing-2); margin-block: var(--spacing-6); padding: var(--spacing-2); background: var(--color-neutral-cc-black-95); border-radius: var(--radius-sm); }
 .segmented button { color: var(--color-neutral-black); background: transparent; border: 0; margin: 0; font-weight: 400; }
 .segmented button[aria-pressed="true"], .segmented button[aria-pressed="true"]:hover { color: var(--color-neutral-white); background: var(--color-identity-blue-800); font-weight: 700; }
-@media (max-width: 30rem) { .tile-value { font-size: var(--text-body-12-size); } .bar-row { grid-template-columns: 1fr auto; } .bar-track { grid-column: 1 / -1; } }
+@media (max-width: 30rem) { .bar-row { grid-template-columns: 1fr auto; } .bar-track { grid-column: 1 / -1; } }
 #account-form label:has(> input[type="checkbox"]) { grid-column: 1 / -1; }
 .block > summary { cursor: pointer; font-weight: 700; color: var(--color-identity-blue-800); padding-block: var(--spacing-6); }
 .line-labels span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
@@ -136,3 +137,9 @@ table.grid tr.grid-total th, table.grid tr.grid-total td { border-top: 2px solid
   border: 2px solid var(--color-neutral-white); border-radius: var(--radius-sm); }
 .currency select:focus-visible { outline: 3px solid var(--color-identity-yellow-500); outline-offset: 2px; }
 .currency select option { color: var(--color-neutral-black); background: var(--color-neutral-white); }
+
+/* The top of a section: its own padding is the only space above the first thing shown. */
+section > h2:first-child, section > .visually-hidden + *, section > .visually-hidden + * > :first-child { margin-top: 0; }
+[role="status"]:empty { margin: 0; } /* an empty status line adds no space under the content */
+table.grid { margin-block: 0; }
+table.grid caption { text-align: left; padding-bottom: var(--spacing-6); color: var(--color-neutral-cc-black-40); font-size: var(--text-body-10-size); }
