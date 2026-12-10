@@ -70,6 +70,11 @@ export function assignOccurrences(rows) {
   });
 }
 
+const decimalText = (value) => typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value);
+export const positionProblem = (p) => !(p && typeof p === 'object' && typeof p.symbol === 'string' && p.symbol
+  && typeof p.kind === 'string' && isCurrency(p.currency) && [p.quantity, p.costPrice, p.closePrice].every(decimalText)
+  && [p.value, p.costBasis, p.unrealized].every(isMinor));
+
 export function validateParsed(parsed) {
   if (!parsed || typeof parsed !== "object") return ["parse result is not an object"];
   if ("reason" in parsed) return typeof parsed.reason === "string" && parsed.reason.trim() ? [] : ["rejection needs a reason"];
@@ -82,6 +87,9 @@ export function validateParsed(parsed) {
     else if (coverage.from > coverage.to) problems.push("coverage starts after it ends");
   }
   if (parsed.netDeposits !== undefined && !isMinor(parsed.netDeposits)) problems.push("netDeposits must be an integer");
+  (parsed.positions ?? []).forEach((position, index) => {
+    if (positionProblem(position)) problems.push(`position ${index + 1}: needs symbol, kind, currency, decimal quantity and prices, integer values`);
+  });
   for (const [index, trip] of (parsed.trips ?? []).entries()) {
     if (!isDate(trip?.date) || typeof trip?.service !== "string" || !trip.service || !isMinor(trip?.amount)
       || trip.amount < 0) problems.push(`trip ${index + 1}: needs a real date, a service and an amount`);

@@ -1,5 +1,5 @@
-// Broker activity statement (sectioned CSV). MVP: only the dated Net Asset Value anchors are read,
-// shortcut: no holdings, trades or deposits yet, add them with the investment series slice.
+// Broker activity statement (sectioned CSV): the dated Net Asset Value anchors, net deposits and the open
+// positions at the end of the period. shortcut: no trades, so no purchase dates or history of holdings.
 export const input = 'text';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september',
@@ -42,6 +42,27 @@ function isoDate(text) {
     ? date.toISOString().slice(0, 10) : null;
 }
 
+// Open positions by header name, summary lines only. Quantity and prices stay decimal text (fractional
+// shares, sub-cent prices); values are whole minor units. Absent section: no positions, not a rejection.
+function positionsOf(rows) {
+  const header = rows.find((row) => row[0] === 'Open Positions' && row[1] === 'Header');
+  if (!header) return [];
+  const at = (name) => header.indexOf(name);
+  const col = Object.fromEntries(['DataDiscriminator', 'Asset Category', 'Currency', 'Symbol', 'Quantity', 'Cost Price',
+    'Cost Basis', 'Close Price', 'Value', 'Unrealized P/L'].map((name) => [name, at(name)]));
+  if (Object.values(col).some((index) => index < 0)) return null;
+  const positions = [];
+  for (const row of rows.filter((r) => r[0] === 'Open Positions' && r[1] === 'Data' && r[col.DataDiscriminator] === 'Summary')) {
+    const [value, costBasis, unrealized] = [col.Value, col['Cost Basis'], col['Unrealized P/L']].map((i) => minor(row[i]));
+    const decimal = (i) => (/^-?\d+(?:\.\d+)?$/.test((row[i] ?? '').trim()) ? row[i].trim() : null);
+    const [quantity, costPrice, closePrice] = [col.Quantity, col['Cost Price'], col['Close Price']].map(decimal);
+    const currency = (row[col.Currency] ?? '').trim();
+    if (!row[col.Symbol]?.trim() || !/^[A-Z]{3}$/.test(currency) || [value, costBasis, unrealized, quantity, costPrice, closePrice].includes(null)) return null;
+    positions.push({ symbol: row[col.Symbol].trim(), kind: row[col['Asset Category']].trim(), currency, quantity, costPrice, closePrice, value, costBasis, unrealized });
+  }
+  return positions;
+}
+
 export function parse(text, _context) {
   if (typeof text !== 'string' || !text.trim()) return reason('Not an activity statement');
   const rows = text.replace(/^﻿/, '').split(/\r?\n/).filter(Boolean).map(splitLine);
@@ -79,9 +100,12 @@ export function parse(text, _context) {
   const netDeposits = flows === undefined ? 0 : minor(flows);
   if (netDeposits === null) return reason('Net asset value: the deposits and withdrawals could not be read');
 
+  const positions = positionsOf(rows);
+  if (positions === null) return reason('Open positions: a line could not be read');
+
   const before = new Date(`${from}T00:00:00Z`);
   before.setUTCDate(before.getUTCDate() - 1);
-  return { rows: [], coverage: { from, to }, netDeposits, balances: [
+  return { rows: [], coverage: { from, to }, netDeposits, ...(positions.length ? { positions } : {}), balances: [
     { currency, asOf: before.toISOString().slice(0, 10), amount: prior },
     { currency, asOf: to, amount: current },
   ] };

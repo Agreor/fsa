@@ -1,5 +1,5 @@
 import { recurringProblem } from './recurring.js';
-import { rowIdentity } from './contracts.js';
+import { rowIdentity, positionProblem } from './contracts.js';
 import { entryProblem } from './entries.js';
 import { approvalProblem } from './approvals.js';
 import { configProblem } from './crypto-holdings.js';
@@ -83,6 +83,9 @@ function batchProblem(key, batch) {
   }
   if (batch.netDeposits !== undefined && !Number.isSafeInteger(batch.netDeposits)) {
     return 'a batch has malformed deposits';
+  }
+  if (batch.positions !== undefined && !(Array.isArray(batch.positions) && !batch.positions.some(positionProblem))) {
+    return 'a batch has malformed positions';
   }
   const points = batch.balances ?? [];
   if (!Array.isArray(points) || !points.every((point) => plain(point) && text(point.currency)

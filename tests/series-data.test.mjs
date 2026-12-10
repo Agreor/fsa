@@ -87,3 +87,14 @@ test('a statement starting the day after the previous one ends leaves no gap', a
   const batches = [batch('2026-01-31', '2026-05-31', 1, 1, 0), batch('2026-06-01', '2026-08-31', 1, 1, 0)];
   assert.deepEqual((await run(batches)).accounts[0].gaps, []);
 });
+
+test('holdings come from the statement that ends last', async () => {
+  const position = (symbol) => ({ symbol, kind: 'Stocks', currency: 'USD', quantity: '2', costPrice: '1', closePrice: '1.5',
+    value: 300, costBasis: 200, unrealized: 100 });
+  const old = { ...batch('2026-01-31', '2026-03-02', 1, 2, 0), coverage: { from: '2026-02-01', to: '2026-03-02' }, positions: [position('OLD')] };
+  const recent = { ...batch('2026-03-02', '2026-04-02', 1, 2, 0), coverage: { from: '2026-03-03', to: '2026-04-02' }, positions: [position('NEW')] };
+  const { holdings, holdingsAsOf } = (await run([recent, old])).accounts[0];
+  assert.deepEqual(holdings, [{ symbol: 'NEW', quantity: '2', price: '1.5 USD', cost: '200 USD', value: '300 USD', gain: '100 USD' }]);
+  assert.equal(holdingsAsOf, '2026-04-02');
+  assert.deepEqual((await run([batch('2026-01-31', '2026-03-02', 1, 2, 0)])).accounts[0].holdings, []);
+});

@@ -77,7 +77,13 @@ export async function loadSeries({ accounts, batches, crypto = null, convert, di
       }
       rows.push(row);
     }
-    result.push({ id: account.id, name: account.name, periods: rows, gaps, notes });
+    // Holdings come from the statement that ends last; an older one is a past snapshot, not today's holdings.
+    const latest = batches.filter((item) => item.account === account.id && item.coverage)
+      .sort((a, b) => b.coverage.to.localeCompare(a.coverage.to))[0];
+    const holdings = (latest?.positions ?? []).map((p) => ({ symbol: p.symbol, quantity: p.quantity,
+      price: `${p.closePrice} ${p.currency}`, cost: formatAmount(p.costBasis, p.currency),
+      value: formatAmount(p.value, p.currency), gain: formatAmount(p.unrealized, p.currency) }));
+    result.push({ id: account.id, name: account.name, periods: rows, gaps, notes, holdings, holdingsAsOf: latest?.coverage.to });
   }
   return { accounts: result, split };
 }
