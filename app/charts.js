@@ -10,17 +10,11 @@ export const el = (doc, tag, text, className) => {
 };
 const pct = (part, whole) => (whole > 0 ? Math.max(0, Math.min(100, (part * 100) / whole)) : 0);
 
-// Tile colour by what the figure is: money in and saving green, money out and debt yellow, a headline total navy.
-// An item may name its own tone; otherwise the label decides. No tone is the plain navy-tinted tile.
-const TONES = { 'Net worth': 'hero', Crypto: 'hero', 'Cash in': 'good', 'Savings rate': 'good', 'Saved or invested': 'good',
-  'Could set aside a month': 'good', 'Cash out': 'warn', Spending: 'warn', 'Card debt': 'warn', Investments: 'teal',
-  'Pension and insurance': 'deep' };
-
-// tiles: [{ label, value, note?, tone? }]
+// tiles: [{ label, value, note? }]
 export function tiles(doc, items) {
   const row = el(doc, 'div', undefined, 'tiles');
-  for (const { label, value, note, tone = TONES[label] } of items) {
-    const tile = el(doc, 'div', undefined, tone ? `tile tone-${tone}` : 'tile');
+  for (const { label, value, note } of items) {
+    const tile = el(doc, 'div', undefined, 'tile');
     tile.append(el(doc, 'span', label, 'tile-label'), el(doc, 'strong', value, 'tile-value'));
     if (note) tile.append(el(doc, 'span', note, 'tile-note'));
     row.append(tile);

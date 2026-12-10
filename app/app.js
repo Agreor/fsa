@@ -556,7 +556,7 @@ async function refreshBanks() {
     renderBanks($('[data-banks-screen]'), data);
     // Cash on hand: the closing balance of the bank accounts, shown on the Overview next to the month's cash out and in.
     const behind = data.accounts.some(({ closedAsOf }) => closedAsOf);
-    $('#cash-on-hand').replaceChildren(...(data.totals ? [tiles(document, [{ label: 'Cash on hand', tone: 'hero',
+    $('#cash-on-hand').replaceChildren(...(data.totals ? [tiles(document, [{ label: 'Cash on hand',
       value: data.totals.closing, note: data.totals.balanceUnknown ? 'incomplete: accounts with no balance are left out'
         : behind ? 'as of the latest statement or transaction' : `end of ${data.month}` }])] : []));
     $('#banks-status').textContent = data.month ? `Month: ${data.month}` : '';
