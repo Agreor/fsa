@@ -140,3 +140,12 @@ h3 { display: table; border-bottom: 3px solid var(--color-identity-yellow-500); 
 .tile.tone-teal { background: color-mix(in srgb, var(--color-identity-cabin-business) 18%, white); border-left-color: var(--color-identity-cabin-business); }
 .tile.tone-deep { background: color-mix(in srgb, var(--color-identity-cabin-premium-economy) 18%, white); border-left-color: var(--color-identity-cabin-premium-economy); }
 @media (max-width: 30rem) { .tile.tone-hero .tile-value { font-size: 1.5rem; } }
+
+/* The currency choice in the top bar: white outline on navy, bold, a gradient chevron, a yellow ring when focused. */
+.currency { font-size: var(--text-body-10-size); }
+.currency select { appearance: none; width: auto; min-height: 2.5rem; padding: 0 2.4rem 0 var(--spacing-10); color: var(--color-neutral-white); font-weight: 700;
+  background: linear-gradient(45deg, transparent 50%, var(--color-neutral-white) 50%) right 1.3rem center / 0.4rem 0.4rem no-repeat,
+    linear-gradient(135deg, var(--color-neutral-white) 50%, transparent 50%) right 1rem center / 0.4rem 0.4rem no-repeat, transparent;
+  border: 2px solid var(--color-neutral-white); border-radius: var(--radius-sm); }
+.currency select:focus-visible { outline: 3px solid var(--color-identity-yellow-500); outline-offset: 2px; }
+.currency select option { color: var(--color-neutral-black); background: var(--color-neutral-white); }

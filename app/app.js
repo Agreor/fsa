@@ -18,7 +18,7 @@ import { createRateClient } from './src/rates.js';
 import { createMonths } from './src/months.js';
 import { createCategories, CATEGORIES, UNCATEGORISED } from './src/categories.js';
 import { rowIdentity } from './src/contracts.js';
-import { createCurrencySetting, convertedHeading, formatAmount } from './settings.js';
+import { createCurrencySetting, convertedHeading, formatAmount, showCurrency } from './settings.js';
 import { createLatest, createRatesFlow } from './rates-flow.js';
 import { createMonthData, createActions, monthsWithRows } from './month-data.js';
 import { renderMonth } from './month-screen.js';
@@ -120,6 +120,7 @@ async function refreshChecks() {
 }
 let selectedMonth = null;
 $('#currency').value = currencySetting.get();
+showCurrency($('#currency').value);
 $('#converted-heading').textContent = convertedHeading($('#currency').value);
 $('#secret-status').textContent = accessStore.get() ? 'Secret saved on this device.' : 'No secret saved.';
 $('#save-secret').addEventListener('click', () => {
@@ -138,6 +139,7 @@ $('#clear-secret').addEventListener('click', () => {
 $('#currency').addEventListener('change', (event) => {
   conversion.next();
   const currency = currencySetting.set(event.currentTarget.value);
+  showCurrency(currency);
   if (prepared?.status === 'ready') updateConverted(prepared.parsed.rows);
   refreshMonth();
 });

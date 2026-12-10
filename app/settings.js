@@ -23,9 +23,17 @@ export function createCurrencySetting(storage) {
 // 1234567 -> "1,234,567": a comma every three digits so large amounts can be read at a glance.
 export const groupDigits = (digits) => String(digits).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
+// The chosen display currency. Its code is left off every amount, because the top bar already names it; an amount
+// in any other currency keeps its code. Unset (as in tests), every amount carries its code.
+let shown = null;
+export const showCurrency = (code) => { shown = code; };
+export const shownCurrency = () => shown;
+// The code at the end of an amount text, or '' when it was left off.
+export const codeOf = (text) => /(?<=\d) ([A-Z]{3})$/.exec(text)?.[1] ?? '';
+
 export function formatAmount(minor, currency) {
   const value = BigInt(minor);
   const sign = value < 0n ? '-' : '';
   const magnitude = value < 0n ? -value : value;
-  return `${sign}${groupDigits(magnitude / 100n)}.${String(magnitude % 100n).padStart(2, '0')} ${currency}`;
+  return `${sign}${groupDigits(magnitude / 100n)}.${String(magnitude % 100n).padStart(2, '0')}${currency === shown ? '' : ` ${currency}`}`;
 }
