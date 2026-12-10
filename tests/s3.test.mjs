@@ -54,3 +54,18 @@ test('reads net deposits from the change in NAV section, defaulting to zero', ()
   assert.equal(typeof parse(withFlows('lots'), {}).reason, 'string');
   assert.equal(parse(csv(), {}).netDeposits, 0);
 });
+
+test('reads open positions by header name, summary lines only, and keeps decimals as text', () => {
+  const lines = (extra = []) => csv().replace('Net Asset Value,Header', [
+    'Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Cost Basis,Close Price,Value,Unrealized P/L,Code',
+    'Open Positions,Data,Summary,Stocks,USD,AAA,2.5,1,10.125,25.31,12.5,31.25,5.94,',
+    'Open Positions,Data,Lot,Stocks,USD,AAA,2.5,1,10.125,25.31,12.5,31.25,5.94,',
+    'Open Positions,Total,,Stocks,USD,,,,,25.31,,31.25,5.94,',
+    ...extra, 'Net Asset Value,Header'].join('\r\n'));
+  const result = parse(lines(), {});
+  assert.deepEqual(result.positions, [{ symbol: 'AAA', kind: 'Stocks', currency: 'USD', quantity: '2.5',
+    costPrice: '10.125', closePrice: '12.5', value: 3125, costBasis: 2531, unrealized: 594 }]);
+  assert.deepEqual(validateParsed(result), []);
+  assert.equal(parse(csv(), {}).positions, undefined);
+  assert.equal(typeof parse(lines(['Open Positions,Data,Summary,Stocks,USD,BBB,x,1,1,1,1,1,1,']), {}).reason, 'string');
+});

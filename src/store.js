@@ -92,6 +92,7 @@ export function createStore(backend) {
         }
         const batch = { id: batchId, account: accountId, name, fileHash, coverage: copy(parsed.coverage ?? null), balances: copy(parsed.balances ?? []),
           ...(Number.isSafeInteger(parsed.netDeposits) ? { netDeposits: parsed.netDeposits } : {}),
+          ...(Array.isArray(parsed.positions) ? { positions: copy(parsed.positions) } : {}),
           ...(Array.isArray(parsed.trips) ? { trips: copy(parsed.trips) } : {}) };
         ops.push({ key: `batch:${batchId}`, value: batch });
         await backend.commit(ops);

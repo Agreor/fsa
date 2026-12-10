@@ -23,6 +23,30 @@ export function renderSeries(root, data) {
       box.append(line(doc, valued.map((period) => ({ label: period.to.slice(2, 7), value: period.endAmount, text: period.end })),
         { caption: `${account.name}: value at the end of each period`, floor: -Infinity }));
     }
+    if (account.holdings.length) {
+      const table = doc.createElement('table');
+      table.className = 'grid';
+      table.append(el(doc, 'caption', `Holdings on ${account.holdingsAsOf}`));
+      const head = table.createTHead().insertRow();
+      ['Asset', 'Quantity', 'Price', 'Cost', 'Value', 'Gain or loss'].forEach((name, i) => {
+        const th = el(doc, 'th', name);
+        if (i) th.className = 'num';
+        head.append(th);
+      });
+      const body = table.createTBody();
+      for (const h of account.holdings) {
+        const row = body.insertRow();
+        [h.symbol, h.quantity, h.price, h.cost, h.value, h.gain].forEach((text, i) => {
+          const td = row.insertCell();
+          td.textContent = text;
+          if (i) td.className = 'num';
+        });
+      }
+      const scroll = doc.createElement('div');
+      scroll.style.overflowX = 'auto';
+      scroll.append(table);
+      box.append(scroll);
+    }
     for (const period of account.periods) {
       box.append(el(doc, 'h4', `${period.from} to ${period.to}`));
       if (period.start !== null) {
