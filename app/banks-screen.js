@@ -1,4 +1,5 @@
 import { columns, el, grid, segmented } from './charts.js';
+import { codeOf, shownCurrency } from './settings.js';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 let shown = 0; // which account's monthly chart is shown; kept across redraws
@@ -10,7 +11,7 @@ export function renderBanks(root, data) {
   box.replaceChildren();
   if (!data.accounts.length) { box.append(el(doc, 'p', 'No bank accounts yet.')); return; }
   // The table reads left to right: Opening + Cash in - Cash out = Closing. Where the cash went is a second, smaller table.
-  const currency = data.totals.income.split(' ').at(-1); // shown once in the caption, not in every cell
+  const currency = codeOf(data.totals.income) || shownCurrency(); // shown once in the caption, not in every cell
   const bare = (text) => text.replace(/ [A-Z]{3}(?= |$)/g, '');
   const plus = (item, text) => bare(text) + (item.partial ? ' +' : '');
   const early = data.accounts.some(({ closedAsOf }) => closedAsOf); // a Data to column only when some account's data ends before the month does

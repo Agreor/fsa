@@ -88,13 +88,13 @@ export function shares(doc, rows, { caption } = {}) {
   return slices.length ? donut(doc, slices, { caption }) : bars(doc, rows, { caption });
 }
 
-// shortcut: the money text is read back from the first row ("420.00 EUR") for its decimals and currency; when it does not parse, the folded row shows a count instead.
+// shortcut: the money text is read back from the first row ("420.00 EUR", or "420.00" in the display currency) for its decimals and code; when it does not parse, the folded row shows a count instead.
 function sumText(rows, amount) {
-  const m = /^-?[\d,]+(?:\.(\d+))?\s+(\S+)$/.exec(rows[0].text);
+  const m = /^-?[\d,]+(?:\.(\d+))?(?:\s+(\S+))?$/.exec(rows[0].text);
   const decimals = m?.[1]?.length ?? 0;
   if (!m) return null;
   const [whole, fraction] = (amount / 10 ** decimals).toFixed(decimals).split('.'); // amounts are in minor units
-  return `${whole.replace(/^(-?)(\d+)$/, (_, sign, digits) => sign + groupDigits(digits))}${fraction ? `.${fraction}` : ''} ${m[2]}`;
+  return `${whole.replace(/^(-?)(\d+)$/, (_, sign, digits) => sign + groupDigits(digits))}${fraction ? `.${fraction}` : ''}${m[2] ? ` ${m[2]}` : ''}`;
 }
 
 // Whole-number shares that add up to 100 (largest remainder).

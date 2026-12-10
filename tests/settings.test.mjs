@@ -35,3 +35,16 @@ test('formatAmount uses integer minor units', () => {
   }
   assert.equal(formatAmount(5, 'THB'), '0.05 THB');
 });
+
+test('the display currency loses its code; any other keeps it', async () => {
+  const { formatAmount, showCurrency, codeOf, shownCurrency } = await import('../app/settings.js');
+  assert.equal(formatAmount(2342000, 'EUR'), '23,420.00 EUR');
+  showCurrency('EUR');
+  try {
+    assert.equal(formatAmount(2342000, 'EUR'), '23,420.00');
+    assert.equal(formatAmount(-120000, 'THB'), '-1,200.00 THB');
+    assert.equal(codeOf('1,200.00 THB'), 'THB');
+    assert.equal(codeOf('1,200.00'), '');
+    assert.equal(shownCurrency(), 'EUR');
+  } finally { showCurrency(null); }
+});

@@ -1,4 +1,5 @@
 import { el, grid, shares } from './charts.js';
+import { codeOf } from './settings.js';
 
 // One table for every credit card, then one pie of the month's charges across all cards.
 export function renderCards(root, data) {
@@ -21,9 +22,9 @@ export function renderCards(root, data) {
   for (const card of data.cards) for (const { category, amount } of card.categories) sums.set(category, (sums.get(category) ?? 0) + amount);
   const slices = [...sums].map(([label, amount]) => ({ label, amount })).sort((a, b) => b.amount - a.amount);
   if (slices.length) {
-    const currency = data.cards[0].charges.split(' ').at(-1); // the display currency, as the figures show it
+    const code = codeOf(data.cards[0].charges); // the display currency's code is left off the figures
     const decimals = (data.cards[0].charges.match(/\.(\d+)/)?.[1] ?? '00').length;
-    const fmt = (amount) => `${(amount / 10 ** decimals).toFixed(decimals).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} ${currency}`;
+    const fmt = (amount) => `${(amount / 10 ** decimals).toFixed(decimals).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${code ? ` ${code}` : ''}`;
     box.append(el(doc, 'h3', 'Charges by category'));
     box.append(shares(doc, slices.map(({ label, amount }) => ({ label, amount, text: fmt(amount) })), { caption: 'Credit card charges by category' }));
   }
