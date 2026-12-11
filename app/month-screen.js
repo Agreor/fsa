@@ -2,7 +2,7 @@ const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', '
   'September', 'October', 'November', 'December'];
 const label = (month) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
   ? `${names[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}` : month;
-import { figures, tiles } from './charts.js';
+import { figures, fold, tiles } from './charts.js';
 
 const el = (doc, tag, text) => {
   const node = doc.createElement(tag);
@@ -53,7 +53,7 @@ export function renderMonth(root, data, handlers) {
   }
   if (data.spendingNote) regions.summary.append(el(doc, 'p', data.spendingNote));
   // The category pie lives in Spending; this view keeps the month's largest charges.
-  if (data.largest?.length) regions.categories.append(figures(doc, data.largest, { caption: 'Largest charges this month' }));
+  if (data.largest?.length) regions.categories.append(fold(doc, 'Largest charges this month', [figures(doc, data.largest, { caption: 'Largest charges this month' })]));
   else regions.categories.textContent = 'No spending in this month.';
   regions.notice.hidden = !data.notice;
   if (data.notice) regions.notice.textContent = data.notice;

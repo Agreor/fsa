@@ -9,6 +9,7 @@ export function renderEntries(root, items, handlers) {
   const doc = root.ownerDocument;
   const list = root.querySelector('#entries-list');
   list.replaceChildren();
+  root.querySelector('#entries-title').textContent = items.length ? `Pension and insurance (${items.length})` : 'Pension and insurance';
   for (const { name, asOf, label } of items) {
     const remove = el(doc, 'button', 'Remove');
     remove.className = 'danger';

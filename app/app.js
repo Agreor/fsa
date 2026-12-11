@@ -241,6 +241,7 @@ function renderBatches() {
     return li;
   }));
   $('#undo-batches').hidden = $('#undo-help').hidden = !batches.length;
+  $('#saved-title').textContent = batches.length ? `Saved imports (${batches.length})` : 'Saved imports';
 }
 $('#undo-batches').addEventListener('click', async () => {
   const ids = [...document.querySelectorAll('#batches input:checked')].map((box) => box.value);

@@ -98,3 +98,14 @@ test('holdings come from the statement that ends last', async () => {
   assert.equal(holdingsAsOf, '2026-04-02');
   assert.deepEqual((await run([batch('2026-01-31', '2026-03-02', 1, 2, 0)])).accounts[0].holdings, []);
 });
+
+test('holdings become donut slices in the display currency; a holding without a rate is named, not zero', async () => {
+  const position = (symbol, currency, value) => ({ symbol, kind: 'Stocks', currency, quantity: '1', costPrice: '1', closePrice: '1',
+    value, costBasis: value, unrealized: 0 });
+  const b = { ...batch('2026-01-31', '2026-03-02', 1, 2, 0), coverage: { from: '2026-02-01', to: '2026-03-02' },
+    positions: [position('AAA', 'EUR', 100), position('BBB', 'USD', 400), position('CCC', 'DKK', 50)] };
+  const convert = ({ amount, currency }) => (currency === 'DKK' ? { unavailable: true } : currency === 'USD' ? { amount: amount / 2 } : { amount });
+  const account = (await run([b], convert)).accounts[0];
+  assert.deepEqual(account.holdingSlices, [{ label: 'BBB', amount: 200, text: '200 EUR' }, { label: 'AAA', amount: 100, text: '100 EUR' }]);
+  assert.deepEqual(account.holdingsMissing, ['CCC']);
+});

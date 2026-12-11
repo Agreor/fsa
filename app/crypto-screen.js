@@ -1,4 +1,4 @@
-import { el, tiles, shares } from './charts.js';
+import { el, fold, tiles, shares } from './charts.js';
 
 const CHAINS = { ethereum: 'Ethereum', arbitrum: 'Arbitrum', base: 'Base', starknet: 'Starknet' };
 const FAILED = { offline: 'offline', unauthorized: 'access secret not accepted', unavailable: 'server not set up',
@@ -26,6 +26,8 @@ export function renderCrypto(root, data, handlers) {
     saved.append(item);
   }
 
+  root.querySelector('#crypto-setup summary').textContent = entries.length ? `Addresses (${entries.length})` : 'Addresses';
+  if (!entries.length) root.querySelector('#crypto-setup').open = true; // nothing to see until one is added
   const body = root.querySelector('#crypto-body');
   body.replaceChildren();
   const refresh = button(doc, data.busy ? 'Checking…' : 'Refresh now', 'Check holdings and prices now', '', handlers.onRefresh);
@@ -63,7 +65,7 @@ export function renderCrypto(root, data, handlers) {
     }
     table.append(thead, tbody);
     wrap.append(table);
-    body.append(wrap);
+    body.append(fold(doc, `Holdings (${view.rows.length})`, [wrap]));
   } else if (view.scannedAt) {
     body.append(el(doc, 'p', 'Nothing worth showing was found at these addresses.'));
   }

@@ -70,33 +70,38 @@
     </section>
     <section data-tab="investments" aria-labelledby="crypto-title" data-crypto-screen>
       <h2 id="crypto-title">Crypto</h2>
-      <form id="crypto-form">
-        <label>What <select name="field">
-          <option value="evm">Ethereum, Arbitrum and Base address</option>
-          <option value="starknet">Starknet address</option>
-          <option value="pools">Starknet delegation pool</option></select></label>
-        <label>Public address <input name="address" required maxlength="66" autocomplete="off" spellcheck="false"></label>
-        <button class="primary">Add</button>
-      </form>
-      <p class="note">Public addresses only. They stay in this browser and your backup, and are looked up through the app's server.</p>
-      <ul id="crypto-addresses"></ul>
       <div id="crypto-body"></div>
       <p id="crypto-status" role="status" aria-live="polite"></p>
+      <details class="fold-inline" id="crypto-setup">
+        <summary>Addresses</summary>
+        <form id="crypto-form">
+          <label>What <select name="field">
+            <option value="evm">Ethereum, Arbitrum and Base address</option>
+            <option value="starknet">Starknet address</option>
+            <option value="pools">Starknet delegation pool</option></select></label>
+          <label>Public address <input name="address" required maxlength="66" autocomplete="off" spellcheck="false"></label>
+          <button class="primary">Add</button>
+        </form>
+        <p class="note">Public addresses only. They stay in this browser and your backup, and are looked up through the app's server.</p>
+        <ul id="crypto-addresses"></ul>
+      </details>
     </section>
     <section data-tab="investments" aria-labelledby="entries-title" data-entries-screen>
-      <h2 id="entries-title">Pension and insurance</h2>
-      <form id="entry-form">
-        <label>Name <input name="name" required maxlength="60"></label>
-        <label>Kind <select name="kind"><option value="pension">Pension</option>
-          <option value="insurance">Insurance</option></select></label>
-        <label>Value <input name="amount" inputmode="decimal" required></label>
-        <label>Currency <input name="currency" value="EUR" required></label>
-        <label>As of <input name="asOf" type="date" required></label>
-        <label>Payout age <input name="payoutAge" type="number" min="0" max="120"></label>
-        <button class="primary">Save value</button>
-      </form>
-      <ul id="entries-list"></ul>
-      <p id="entries-status" role="status" aria-live="polite"></p>
+      <details class="fold">
+        <summary><h2 id="entries-title">Pension and insurance</h2></summary>
+        <form id="entry-form">
+          <label>Name <input name="name" required maxlength="60"></label>
+          <label>Kind <select name="kind"><option value="pension">Pension</option>
+            <option value="insurance">Insurance</option></select></label>
+          <label>Value <input name="amount" inputmode="decimal" required></label>
+          <label>Currency <input name="currency" value="EUR" required></label>
+          <label>As of <input name="asOf" type="date" required></label>
+          <label>Payout age <input name="payoutAge" type="number" min="0" max="120"></label>
+          <button class="primary">Save value</button>
+        </form>
+        <ul id="entries-list"></ul>
+        <p id="entries-status" role="status" aria-live="polite"></p>
+      </details>
     </section>
     <section data-tab="review" aria-labelledby="review-title" data-review-screen>
       <h2 id="review-title" class="visually-hidden">Review</h2>
@@ -136,23 +141,29 @@
       </section>
     </section>
     <section data-tab="data" aria-labelledby="saved-title">
-      <h2 id="saved-title">Saved imports</h2>
-      <p id="undo-help" hidden>Tick the imports to remove, then press Undo.</p>
-      <ul id="batches"></ul>
-      <button id="undo-batches" class="danger" hidden>Undo selected</button>
+      <details class="fold">
+        <summary><h2 id="saved-title">Saved imports</h2></summary>
+        <p id="undo-help" hidden>Tick the imports to remove, then press Undo.</p>
+        <ul id="batches"></ul>
+        <button id="undo-batches" class="danger" hidden>Undo selected</button>
+      </details>
     </section>
     <section data-tab="data" aria-labelledby="account-title">
-      <h2 id="account-title">Accounts</h2>
-      <p id="no-accounts">No accounts yet. Importing a statement creates one.</p>
-      <form id="account-edit" hidden>
-        <label>Account <select id="account-select" required></select></label>
-        <label>Name <input id="rename-input" maxlength="60" required></label>
-        <label>Words that other accounts use for this account <input id="hints-input"></label>
-        <label><input type="checkbox" id="evidence-input">
-          Treat rows containing these words as transfers to this account</label>
-        <button class="primary">Save changes</button>
-      </form>
-      <p id="account-warning" role="status" aria-live="polite"></p>
+      <details class="fold">
+        <summary><h2 id="account-title">Accounts</h2></summary>
+        <p>Each statement you import is saved to one of these accounts. An account is created the first time you
+          import a new kind of statement. Here you can rename one, or list the words that mean a transfer to it.</p>
+        <p id="no-accounts">No accounts yet.</p>
+        <form id="account-edit" hidden>
+          <label>Account to edit <select id="account-select" required></select></label>
+          <label>Account name <input id="rename-input" maxlength="60" required></label>
+          <label>Words that mean a transfer to this account <input id="hints-input"></label>
+          <label><input type="checkbox" id="evidence-input">
+            Treat rows containing these words as transfers to this account</label>
+          <button class="primary">Save account details</button>
+        </form>
+        <p id="account-warning" role="status" aria-live="polite"></p>
+      </details>
     </section>
     <section data-tab="data" aria-labelledby="settings-title">
       <h2 id="settings-title">Access secret</h2>
@@ -163,9 +174,11 @@
       <p id="rates-status" role="status" aria-live="polite"></p>
     </section>
     <section data-tab="data" aria-labelledby="checks-title" data-checks-screen>
-      <h2 id="checks-title">Account checks</h2>
-      <div data-region="checks"></div>
-      <p id="checks-status" role="status" aria-live="polite"></p>
+      <details class="fold">
+        <summary><h2 id="checks-title">Account checks</h2></summary>
+        <div data-region="checks"></div>
+        <p id="checks-status" role="status" aria-live="polite"></p>
+      </details>
     </section>
     <section data-tab="data" aria-labelledby="backup-title" data-backup-screen>
       <h2 id="backup-title">Backup and restore</h2>

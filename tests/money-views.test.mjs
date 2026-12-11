@@ -81,3 +81,24 @@ test('cards: the statement date is always named, and its figure only when the de
   assert.ok(texts(box).includes('Visa: from the 2026-10-11 statement.'));
   assert.ok(texts(box).includes('Amex: from the 2026-10-11 statement, which showed 5.00 THB.'));
 });
+
+test('the chart stays in view and the tables sit behind closed drop-downs; with no chart the table is open', () => {
+  const card = (name, categories) => ({ name, charges: '1.00 THB', payments: '0.00 THB', statement: null, owed: '1.00 THB', partial: false, note: null, categories });
+  const withPie = rootWith();
+  renderCards(withPie.root, { month: '2026-10', cards: [card('Visa', [{ category: 'Food', amount: 100 }])] });
+  const folds = (box) => box.children.filter((n) => n.tag === 'details');
+  assert.equal(withPie.box.children.some((n) => n.className === 'donut-wrap'), true); // the pie is not inside a fold
+  assert.deepEqual(folds(withPie.box).map((n) => n.open), [false]);
+  assert.ok(texts(folds(withPie.box)[0]).includes('Visa')); // the table is
+  const noPie = rootWith();
+  renderCards(noPie.root, { month: '2026-10', cards: [card('Visa', [])] });
+  assert.deepEqual(folds(noPie.box).map((n) => n.open), [true]);
+  const banks = rootWith();
+  renderBanks(banks.root, accountsData('0.00 THB')); // trend is empty: no chart
+  assert.deepEqual(folds(banks.box).map((n) => n.open), [true, false]);
+  const charted = rootWith();
+  const data = accountsData('0.00 THB');
+  data.trend = { a: [{ month: '2026-09', in: 1, out: 2, inText: '1', outText: '2' }, { month: '2026-10', in: 1, out: 2, inText: '1', outText: '2' }] };
+  renderBanks(charted.root, data);
+  assert.deepEqual(folds(charted.box).map((n) => n.open), [false, false]);
+});
