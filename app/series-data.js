@@ -19,7 +19,8 @@ async function splitOf({ accounts, batches, crypto, convert, displayCurrency, mo
     parts.set(point.name, (parts.get(point.name) ?? 0) + converted.amount);
   }
   const slices = [...parts].map(([label, amount]) => ({ label, amount, text: money(amount) })).sort((a, b) => b.amount - a.amount);
-  return { slices, missing: [...new Set(missing)], ...(crypto?.partial ? { cryptoPartial: true } : {}) };
+  const total = slices.reduce((sum, { amount }) => sum + amount, 0);
+  return { slices, total, totalText: money(total), missing: [...new Set(missing)], ...(crypto?.partial ? { cryptoPartial: true } : {}) };
 }
 
 export async function loadSeries({ accounts, batches, crypto = null, convert, displayCurrency, formatAmount }) {
