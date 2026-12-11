@@ -32,25 +32,24 @@ export function addAccount(account) {
   storage.setItem(KEY, JSON.stringify(accounts));
   return accounts;
 }
-// Rename an account at any time. Rows, balances and transfers refer to the id, so nothing else changes.
-export function renameAccount(id, name) {
-  const label = String(name).trim().slice(0, 60);
-  if (!label) return { error: 'Type a name.' };
+// Change an account's name or the words other accounts use for it. Rows, balances and transfers refer to the
+// id, so nothing else changes. Only the fields given are touched.
+export function editAccount(id, { name, hints, hintsAreEvidence }) {
   const accounts = listAccounts();
   const target = accounts.find((account) => account.id === id);
   if (!target) return { error: 'That account no longer exists.' };
-  if (accounts.some((account) => account.id !== id && account.name.toLowerCase() === label.toLowerCase())) {
-    return { error: `An account called "${label}" already exists. Choose another name.` };
+  if (name !== undefined) {
+    const label = String(name).trim().slice(0, 60);
+    if (!label) return { error: 'Type a name.' };
+    if (accounts.some((account) => account.id !== id && account.name.toLowerCase() === label.toLowerCase())) {
+      return { error: `An account called "${label}" already exists. Choose another name.` };
+    }
+    target.name = label;
   }
-  target.name = label;
+  if (hints !== undefined) target.hints = hintsOf(hints);
+  if (hintsAreEvidence !== undefined) target.hintsAreEvidence = hintsAreEvidence === true;
   storage.setItem(KEY, JSON.stringify(accounts));
   return { accounts };
-}
-// The reader list says which accounts already use each source, so "S1" reads "S1 · Bangkok Bank".
-export function sourceUsage(accounts) {
-  const used = new Map();
-  for (const { source, name } of accounts) used.set(source, [...(used.get(source) ?? []), name]);
-  return used;
 }
 const comparable = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -68,6 +67,17 @@ export function sharedHints(accounts) {
 export function transferAccounts(accounts) {
   return Object.fromEntries(accounts.map(({ id, kind, hints, hintsAreEvidence }) =>
     [id, { kind, hints, hintsAreEvidence }]));
+}
+
+// Where a recognised statement can go: the accounts that already use its source, and a name for a new one.
+export const KIND_NAMES = { bank: 'Bank', debit_card: 'Debit card', credit_card: 'Credit card', broker: 'Broker',
+  cash: 'Cash', trips: 'Trip list' };
+export function targetsFor(sourceId, kind, accounts) {
+  const label = `${KIND_NAMES[kind] ?? 'Bank'} account`;
+  const taken = new Set(accounts.map(({ name }) => name.toLowerCase()));
+  let name = label;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${label} ${n}`;
+  return { matches: accounts.filter(({ source }) => source === sourceId), newName: name };
 }
 
 export function createPreviewRunner({ selection, prepare, save }) {

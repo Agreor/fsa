@@ -11,6 +11,7 @@ export const defaultsFor = (id) => ({ kind: SOURCE_DEFAULTS[id]?.kind ?? 'bank' 
 
 export function createSources(modules) {
   return {
+    ids: Object.keys(SOURCE_DEFAULTS),
     sourceModule: (id) => Object.hasOwn(SOURCE_DEFAULTS, id) ? modules[id] : undefined,
     defaultsFor,
   };
