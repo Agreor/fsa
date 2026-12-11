@@ -132,17 +132,26 @@ test('a reader may choose the account itself, and the preview keeps it for savin
   assert.equal((await plain.preview()).accountId, 'chosen');
 });
 
-test('renameAccount keeps the id, refuses an empty or taken name and lists source usage', async () => {
-  const { renameAccount, sourceUsage } = await import('../app/accounts.js');
+test('editAccount keeps the id, refuses an empty or taken name, and sets the transfer words', async () => {
+  const { editAccount } = await import('../app/accounts.js');
   storage();
   const before = addAccount({ name: 'Account S1', source: 's1' });
-  const other = addAccount({ name: 'Savings', source: 's2' });
+  addAccount({ name: 'Savings', source: 's2' });
   const id = before.find(({ name }) => name === 'Account S1').id;
-  assert.ok(renameAccount(id, '  Bangkok Bank ').accounts);
+  assert.ok(editAccount(id, { name: '  Bangkok Bank ' }).accounts);
   assert.deepEqual(listAccounts().map(({ id: i, name }) => [i === id, name]).filter(([same]) => same), [[true, 'Bangkok Bank']]);
-  assert.match(renameAccount(id, 'savings').error, /already exists/);
-  assert.match(renameAccount(id, '   ').error, /Type a name/);
-  assert.match(renameAccount('nope', 'X').error, /no longer exists/);
-  assert.equal(renameAccount(id, 'BANGKOK BANK').error, undefined); // its own name in another case is fine
-  assert.deepEqual([...sourceUsage(listAccounts())].filter(([s]) => ['s1', 's2'].includes(s)), [['s1', ['BANGKOK BANK']], ['s2', ['Savings']]]);
+  assert.match(editAccount(id, { name: 'savings' }).error, /already exists/);
+  assert.match(editAccount(id, { name: '   ' }).error, /Type a name/);
+  assert.match(editAccount('nope', { name: 'X' }).error, /no longer exists/);
+  assert.equal(editAccount(id, { name: 'BANGKOK BANK' }).error, undefined); // its own name in another case is fine
+  editAccount(id, { hints: 'bkk, BKK, bank ', hintsAreEvidence: true });
+  const edited = listAccounts().find((account) => account.id === id);
+  assert.deepEqual([edited.name, edited.hints, edited.hintsAreEvidence], ['BANGKOK BANK', ['bkk', 'bank'], true]);
+});
+
+test('targetsFor lists the accounts of a source and names a new one without clashing', async () => {
+  const { targetsFor } = await import('../app/accounts.js');
+  const accounts = [{ id: 'a', name: 'Mexem', source: 's3' }, { id: 'b', name: 'Broker account', source: 's1' }];
+  assert.deepEqual(targetsFor('s3', 'broker', accounts), { matches: [accounts[0]], newName: 'Broker account 2' });
+  assert.deepEqual(targetsFor('s5', 'credit_card', accounts), { matches: [], newName: 'Credit card account' });
 });

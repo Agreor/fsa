@@ -22,7 +22,6 @@ bad(){ fresh; tab Data; $AB upload '#file' "$F/$1" >/dev/null 2>&1; sleep 0.5; $
 $AB set viewport "$W" "$H" >/dev/null 2>&1; fresh; $AB set viewport "$W" "$H" >/dev/null 2>&1; sleep 1
 alltabs empty
 tab Data
-$AB fill '#account-form input[name=name]' 'Fixture Bank' >/dev/null 2>&1; $AB click '#account-form button' >/dev/null 2>&1; sleep 1; cap account-added
 $AB upload '#file' "$F/synthetic-text.pdf" >/dev/null 2>&1; sleep 0.5; $AB click '#prepare' >/dev/null 2>&1
 $AB wait --fn "!document.querySelector('#save').disabled" --timeout 60000 >/dev/null 2>&1; cap preview
 $AB click '#save' >/dev/null 2>&1; $AB wait --text 'Import saved.' --timeout 20000 >/dev/null 2>&1; cap saved

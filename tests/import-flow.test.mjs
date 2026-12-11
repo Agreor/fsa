@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareImport, commitImport, runImport } from '../src/import-flow.js';
+import { prepareImport, commitImport, runImport, detectImport } from '../src/import-flow.js';
 
 const parsed = { rows: [{ date: '2026-01-02', description: 'Coffee', amount: -250, currency: 'EUR', account: 'a1', occurrence: 1 }], coverage: null, balances: [] };
 function harness({ pages = { pages: [] }, outcome = parsed } = {}) {
@@ -57,4 +57,44 @@ test('a text source is decoded and parsed without the PDF reader', async () => {
   const ready = await prepareImport({ bytes: new TextEncoder().encode('a,b'), name: 'x.csv', accountId: 'a1', source, reader });
   assert.equal(ready.status, 'ready');
   assert.equal(seen, 'a,b');
+});
+
+const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 1]);
+const CSV = new TextEncoder().encode('a,b');
+const pdfSource = (marker) => ({ parse: (pages) => (pages.includes(marker) ? { rows: [], balances: [] } : { reason: `no ${marker}` }) });
+const textSource = (marker) => ({ input: 'text', parse: (text) => (text.includes(marker) ? { rows: [], balances: [] } : { reason: `no ${marker}` }) });
+
+test('detect picks the one reader that accepts the file, asks for a password once, and ignores the account', async () => {
+  let extractions = 0;
+  const reader = { extractPdf: async (_bytes, ask) => { extractions++; await ask?.(); return { pages: ['m2'] }; } };
+  let asked = 0;
+  const candidates = [{ id: 's1', source: pdfSource('m1') }, { id: 's2', source: pdfSource('m2') }, { id: 's3', source: textSource('a,') }];
+  const found = await detectImport({ bytes: PDF, name: 'x.pdf', candidates, reader, askPassword: async () => { asked++; return 'pw'; } });
+  assert.equal(found.status, 'ready');
+  assert.equal(found.sourceId, 's2');
+  assert.deepEqual([extractions, asked], [1, 1]);
+  const text = await detectImport({ bytes: CSV, name: 'x.csv', candidates, reader });
+  assert.equal(text.sourceId, 's3');
+  assert.equal(extractions, 1); // a text file never touches the PDF reader
+});
+
+test('detect refuses a file nobody or several readers accept, and passes extraction errors through', async () => {
+  const reader = { extractPdf: async () => ({ pages: ['m1'] }) };
+  const none = await detectImport({ bytes: PDF, name: 'x.pdf', reader, candidates: [{ id: 's1', source: pdfSource('zz') }] });
+  assert.equal(none.status, 'rejected');
+  assert.match(none.reason, /not a statement the app reads.*no zz/);
+  const two = await detectImport({ bytes: PDF, name: 'x.pdf', reader,
+    candidates: [{ id: 's1', source: pdfSource('m1') }, { id: 's2', source: pdfSource('m1') }] });
+  assert.match(two.reason, /more than one/);
+  const wrong = await detectImport({ bytes: PDF, name: 'x.pdf', candidates: [{ id: 's1', source: pdfSource('m1') }],
+    reader: { extractPdf: async () => ({ error: 'wrong_password' }) } });
+  assert.equal(wrong.code, 'wrong_password');
+});
+
+test('detect reads a PDF without text as a picture with the picture reader only', async () => {
+  const picture = { input: 'text', parse: () => ({ reason: 'x' }), readPicture: async () => ({ rows: [], balances: [], trips: [] }) };
+  const reader = { extractPdf: async () => ({ error: 'no_text' }), renderPages: async () => [] };
+  const found = await detectImport({ bytes: PDF, name: 'x.pdf', reader, ocr: {},
+    candidates: [{ id: 's1', source: pdfSource('m1') }, { id: 's6', source: picture }] });
+  assert.equal(found.sourceId, 's6');
 });

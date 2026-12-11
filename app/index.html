@@ -127,6 +127,11 @@
         <table><thead><tr><th>Date</th><th>Description</th><th>Amount</th>
           <th id="converted-heading">In EUR</th></tr></thead>
           <tbody></tbody></table>
+        <div id="target" hidden>
+          <p id="recognised"></p>
+          <label>Save to <select id="target-select"></select></label>
+          <label id="new-name-wrap" hidden>Name for the new account <input id="new-name" type="text" maxlength="60"></label>
+        </div>
         <button id="save" class="primary">Save</button><button id="cancel" class="quiet">Cancel</button>
       </section>
     </section>
@@ -138,22 +143,14 @@
     </section>
     <section data-tab="data" aria-labelledby="account-title">
       <h2 id="account-title">Accounts</h2>
-      <form id="account-form">
-        <label>Account name <input name="name" required maxlength="60"></label>
-        <label>Source <select id="source-select" name="source" required>
-          <option value="s1">S1</option><option value="s2">S2</option>
-          <option value="s3">S3</option><option value="s5">S5</option><option value="s7">S7</option><option value="s6">Trip list</option>
-        </select></label>
-        <label>Kind <select id="kind-select" name="kind" required></select></label>
-        <label>Words that other accounts use for this account <input name="hints"></label>
-        <label><input type="checkbox" name="hintsAreEvidence">
+      <p id="no-accounts">No accounts yet. Importing a statement creates one.</p>
+      <form id="account-edit" hidden>
+        <label>Account <select id="account-select" required></select></label>
+        <label>Name <input id="rename-input" maxlength="60" required></label>
+        <label>Words that other accounts use for this account <input id="hints-input"></label>
+        <label><input type="checkbox" id="evidence-input">
           Treat rows containing these words as transfers to this account</label>
-        <button class="primary">Add account</button>
-      </form>
-      <label>Choose account <select id="account-select" required></select></label>
-      <form id="rename-form">
-        <label>Rename this account <input id="rename-input" maxlength="60" required></label>
-        <button>Rename</button>
+        <button class="primary">Save changes</button>
       </form>
       <p id="account-warning" role="status" aria-live="polite"></p>
     </section>

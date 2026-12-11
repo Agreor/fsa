@@ -116,7 +116,7 @@ label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: v
 .segmented button { color: var(--color-neutral-black); background: transparent; border: 0; margin: 0; font-weight: 400; }
 .segmented button[aria-pressed="true"], .segmented button[aria-pressed="true"]:hover { color: var(--color-neutral-white); background: var(--color-identity-blue-800); font-weight: 700; }
 @media (max-width: 30rem) { .bar-row { grid-template-columns: 1fr auto; } .bar-track { grid-column: 1 / -1; } }
-#account-form label:has(> input[type="checkbox"]) { grid-column: 1 / -1; }
+#account-edit label:has(> input[type="checkbox"]) { grid-column: 1 / -1; }
 .block > summary { cursor: pointer; font-weight: 700; color: var(--color-identity-blue-800); padding-block: var(--spacing-6); }
 .line-labels span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 
@@ -143,3 +143,6 @@ section > h2:first-child, section > .visually-hidden + *, section > .visually-hi
 [role="status"]:empty { margin: 0; } /* an empty status line adds no space under the content */
 table.grid { margin-block: 0; }
 table.grid caption { text-align: left; padding-bottom: var(--spacing-6); color: var(--color-neutral-cc-black-40); font-size: var(--text-body-10-size); }
+
+#target { display: flex; flex-direction: column; gap: var(--spacing-8); margin-block: var(--spacing-12); }
+#target p { margin: 0; }

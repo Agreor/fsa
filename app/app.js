@@ -8,9 +8,9 @@ import * as s1 from './src/sources/s1.js';
 import * as s2 from './src/sources/s2.js';
 import * as s3 from './src/sources/s3.js';
 import * as s5 from './src/sources/s5.js';
-import { prepareImport, savePreview } from './src/import-flow.js';
-import { KINDS, listAccounts, addAccount, renameAccount, sourceUsage, createPreviewRunner, sharedHints,
-  transferAccounts, storage } from './accounts.js';
+import { detectImport, savePreview } from './src/import-flow.js';
+import { listAccounts, addAccount, editAccount, createPreviewRunner, sharedHints,
+  transferAccounts, storage, targetsFor, KIND_NAMES } from './accounts.js';
 import { createSources } from './sources.js';
 import { createFlow } from './flow.js';
 import { createAccessSecret, PDF_PASSWORD_KEY } from './src/access-secret.js';
@@ -144,10 +144,6 @@ $('#currency').addEventListener('change', (event) => {
   refreshMonth();
 });
 const accountSelect = $('#account-select');
-$('#kind-select').replaceChildren(...KINDS.map((kind) => Object.assign(document.createElement('option'), {
-  value: kind, textContent: ({ bank: 'Bank', debit_card: 'Debit card', credit_card: 'Credit card',
-    broker: 'Broker', cash: 'Cash', trips: 'Trip list' })[kind],
-})));
 let prepared;
 let askPassword;
 let batches = [];
@@ -180,20 +176,15 @@ const tripAccount = () => {
 };
 const releaseOcr = async () => { const worker = ocrWorker; ocrWorker = null; try { await worker?.terminate(); } catch { /* already gone */ } };
 const previewRunner = createPreviewRunner({
-  selection: () => ({ accountId: accountSelect.value, file: $('#file').files[0] }),
-  prepare: async ({ bytes, name, accountId }) => {
-    const account = listAccounts().find((item) => item.id === accountId);
-    const source = sources.sourceModule(account?.source);
-    if (!account || !source) return { status: 'rejected', reason: 'Choose an account with a known source.' };
+  selection: () => ({ file: $('#file').files[0] }),
+  prepare: async ({ bytes, name }) => {
+    const candidates = sources.ids.map((id) => ({ id, source: sources.sourceModule(id) }));
     try {
-      const first = await prepareImport({ bytes, name, accountId, source, reader, askPassword, ocr });
-      if (first.status !== 'rejected' || first.code !== 'no_text' || source.readPicture) return first;
-      // A PDF with no text is a picture: try it as a trip statement, whichever account was chosen.
-      const picture = await prepareImport({ bytes, name, accountId, source: sources.sourceModule('s6'), reader, ocr });
-      if (picture.status !== 'ready') {
-        return { status: 'rejected', reason: `This PDF is a picture and could not be read as a trip statement. ${picture.reason ?? ''}`.trim() };
+      const found = await detectImport({ bytes, name, candidates, reader, askPassword, ocr });
+      if (found.status === 'rejected' && found.code === 'no_text') {
+        return { ...found, reason: 'This PDF is a picture and could not be read as a trip statement.' };
       }
-      return { ...picture, accountId: tripAccount().id };
+      return found.sourceId === 's6' ? { ...found, accountId: tripAccount().id } : found; // trips need no choice
     } finally { await releaseOcr(); }
   },
   save: (preview) => flow.save(preview),
@@ -202,29 +193,36 @@ function invalidatePreview() {
   conversion.next();
   previewRunner.invalidate(); prepared = undefined; saveButton.disabled = true; $('#preview').hidden = true;
 }
-accountSelect.addEventListener('change', invalidatePreview);
 $('#file').addEventListener('change', invalidatePreview);
 
-function renderAccounts() {
+const accountById = (id) => listAccounts().find((account) => account.id === id);
+// The account being edited, shown in the form; the form is hidden until an import has made one.
+function fillAccountForm() {
+  const account = accountById(accountSelect.value);
+  $('#rename-input').value = account?.name ?? '';
+  $('#hints-input').value = account?.hints.join(', ') ?? '';
+  $('#evidence-input').checked = account?.hintsAreEvidence ?? false;
+}
+function renderAccounts(keep) {
   const accounts = listAccounts();
   accountSelect.replaceChildren(...accounts.map(({ id, name }) => Object.assign(
     document.createElement('option'), { value: id, textContent: name })));
-  $('#rename-input').value = accountSelect.selectedOptions[0]?.textContent ?? '';
-  const used = sourceUsage(accounts);
-  for (const option of $('#source-select').options) {
-    option.dataset.base ??= option.textContent;
-    const names = used.get(option.value);
-    option.textContent = names ? `${option.dataset.base} · ${names.join(', ')}` : option.dataset.base;
-  }
+  if (keep && accounts.some(({ id }) => id === keep)) accountSelect.value = keep;
+  $('#account-edit').hidden = !accounts.length;
+  $('#no-accounts').hidden = accounts.length > 0;
+  fillAccountForm();
 }
-accountSelect.addEventListener('change', () => { $('#rename-input').value = accountSelect.selectedOptions[0]?.textContent ?? ''; });
-$('#rename-form').addEventListener('submit', (event) => {
+accountSelect.addEventListener('change', fillAccountForm);
+$('#account-edit').addEventListener('submit', (event) => {
   event.preventDefault();
-  const result = renameAccount(accountSelect.value, $('#rename-input').value);
+  const id = accountSelect.value;
+  const result = editAccount(id, { name: $('#rename-input').value, hints: $('#hints-input').value,
+    hintsAreEvidence: $('#evidence-input').checked });
   if (result.error) { $('#account-warning').textContent = result.error; return; }
-  const keep = accountSelect.value;
-  $('#account-warning').textContent = 'Renamed.';
-  renderAccounts(); accountSelect.value = keep; $('#rename-input').value = accountSelect.selectedOptions[0]?.textContent ?? '';
+  const warnings = sharedHints(result.accounts).map(({ hint, accounts: names }) =>
+    `Two accounts share the word "${hint}": ${names.join(', ')}. Transfers may pair with the wrong one.`);
+  $('#account-warning').textContent = ['Saved.', ...warnings].join(' ');
+  renderAccounts(id);
   refreshChecks(); refreshSeries(); refreshBatches();
 });
 const batchLabel = (batch) => {
@@ -648,6 +646,7 @@ async function updateConverted(rows) {
 }
 // A trip list previews as its trips, with the category each would give.
 function showTrips(trips) {
+  $('#preview table').hidden = false;
   conversion.next();
   $('#converted-heading').textContent = 'Category';
   $('#preview tbody').replaceChildren(...trips.map((trip) => {
@@ -661,6 +660,7 @@ function showTrips(trips) {
 }
 function showRows(rows) {
   conversion.next();
+  $('#preview table').hidden = !rows.length; // a broker statement has no transactions: no empty table
   $('#preview tbody').replaceChildren(...rows.map((row) => {
     const tr = document.createElement('tr');
     const values = [row.date, row.description, formatAmount(row.amount, row.currency), '-'];
@@ -672,26 +672,6 @@ function showRows(rows) {
   $('#preview').hidden = false;
   updateConverted(rows);
 }
-$('#account-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const data = new FormData(event.currentTarget);
-  const accounts = listAccounts();
-  const label = String(data.get('name')).trim() || `Account ${accounts.length + 1}`;
-  if (accounts.some(({ name }) => name.toLowerCase() === label.toLowerCase())) {
-    $('#account-warning').textContent = `An account called "${label}" already exists. Choose another name.`;
-    return;
-  }
-  const added = addAccount({ name: label, source: data.get('source'), kind: data.get('kind'),
-    hints: data.get('hints'), hintsAreEvidence: data.get('hintsAreEvidence') === 'on' });
-  const warnings = sharedHints(added);
-  $('#account-warning').textContent = warnings.map(({ hint, accounts: names }) =>
-    `Two accounts share the word "${hint}": ${names.join(', ')}. `
-      + 'Transfers may pair with the wrong one.').join(' ');
-  event.currentTarget.reset(); renderAccounts(); refreshChecks(); refreshSeries();
-});
-$('#source-select').addEventListener('change', (event) => {
-  $('#kind-select').value = sources.defaultsFor(event.currentTarget.value).kind;
-});
 const READ_ERRORS = {
   no_text: 'This PDF has no readable text (it may be a scan).',
   unreadable: 'This file could not be read. Bank and card statements are read from PDF files.',
@@ -704,8 +684,7 @@ $('#password-wrap').addEventListener('submit', (event) => event.preventDefault()
 $('#forget-password').addEventListener('click', () => { pdfPassword.clear(); showSavedPassword(); });
 $('#prepare').addEventListener('click', async () => {
   invalidatePreview();
-  const selection = { accountId: accountSelect.value, file: $('#file').files[0] };
-  const file = selection.file;
+  const file = $('#file').files[0];
   if (!file || !file.size) { $('#message').textContent = 'Choose a non-empty file.'; return; }
   const password = $('#password');
   let typed = null;
@@ -714,7 +693,7 @@ $('#prepare').addEventListener('click', async () => {
     if (saved) return saved; // a remembered password goes first; a rejected one falls back to asking
     $('#password-wrap').hidden = false;
     // The account name is the "username", so a key manager can store and fill one password per account.
-    $('#password-user').value = accountSelect.selectedOptions[0]?.textContent ?? '';
+    $('#password-user').value = 'Statement PDF';
     password.value = '';
     password.placeholder = wrong ? 'Try again' : '';
     $('#message').textContent = wrong ? 'That password was not accepted. Try again.' : 'This PDF needs a password.';
@@ -745,6 +724,7 @@ $('#prepare').addEventListener('click', async () => {
       return;
     }
     if (prepared.parsed.trips) showTrips(prepared.parsed.trips); else showRows(prepared.parsed.rows);
+    showTarget(prepared);
     saveButton.disabled = false;
     const last = prepared.parsed.balances?.at(-1);
     $('#message').textContent = !prepared.parsed.rows.length && last
@@ -755,8 +735,45 @@ $('#prepare').addEventListener('click', async () => {
     $('#message').textContent = error.message;
   }
 });
+// After a statement is recognised, say what it is and where it goes: its account, or a new one.
+const targetSelect = $('#target-select');
+function showTarget(result) {
+  const wrap = $('#target');
+  result.fixed = Boolean(result.accountId);
+  if (result.fixed) { wrap.hidden = true; return; } // a reader already chose (trip lists)
+  const kind = sources.defaultsFor(result.sourceId).kind;
+  const { matches, newName } = targetsFor(result.sourceId, kind, listAccounts());
+  $('#recognised').textContent = `Recognised: ${KIND_NAMES[kind].toLowerCase()} statement, ${result.parsed.coverage?.from ?? '?'} to ${result.parsed.coverage?.to ?? '?'}.`;
+  const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
+  targetSelect.replaceChildren(...(matches.length > 1 ? [option('', 'Choose an account')] : []),
+    ...matches.map(({ id, name }) => option(id, name)), option('new', `New ${KIND_NAMES[kind].toLowerCase()} account`));
+  targetSelect.value = matches.length === 1 ? matches[0].id : matches.length ? '' : 'new';
+  $('#new-name').value = newName;
+  wrap.hidden = false;
+  syncNewName();
+}
+const syncNewName = () => { $('#new-name-wrap').hidden = targetSelect.value !== 'new'; };
+targetSelect.addEventListener('change', syncNewName);
+// The account the file is saved to; a new one is made now, with the name typed or the suggested one.
+function chooseTarget() {
+  if (prepared.fixed) return prepared.accountId;
+  if (!targetSelect.value) { $('#message').textContent = 'Choose which account this statement belongs to.'; return null; }
+  if (targetSelect.value !== 'new') return targetSelect.value;
+  const name = $('#new-name').value.trim() || 'New account';
+  if (listAccounts().some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+    $('#message').textContent = `An account called "${name}" already exists. Choose another name.`;
+    return null;
+  }
+  const kind = sources.defaultsFor(prepared.sourceId).kind;
+  const accounts = addAccount({ name, source: prepared.sourceId, kind });
+  renderAccounts();
+  return accounts.at(-1).id;
+}
 $('#save').addEventListener('click', async () => {
   if (!prepared || prepared.status !== 'ready') return;
+  const accountId = chooseTarget();
+  if (!accountId) return;
+  prepared.accountId = accountId;
   try {
     const result = await previewRunner.save();
     $('#message').textContent = result.reconcileError
