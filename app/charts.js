@@ -8,6 +8,13 @@ export const el = (doc, tag, text, className) => {
   if (className) node.className = className;
   return node;
 };
+// Detail behind a drop-down, closed unless `open`: the chart gives the overview, this backs it up.
+export function fold(doc, summary, nodes, { open = false } = {}) {
+  const details = el(doc, 'details', undefined, 'fold-inline');
+  details.open = open;
+  details.append(el(doc, 'summary', summary), ...nodes);
+  return details;
+}
 const pct = (part, whole) => (whole > 0 ? Math.max(0, Math.min(100, (part * 100) / whole)) : 0);
 
 // tiles: [{ label, value, note? }]

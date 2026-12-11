@@ -1,4 +1,4 @@
-import { columns, el, grid, segmented } from './charts.js';
+import { columns, el, fold, grid, segmented } from './charts.js';
 import { codeOf, shownCurrency } from './settings.js';
 
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -19,21 +19,20 @@ export function renderBanks(root, data) {
   const cells = (name, item, upTo) => [name, bare(item.opening), plus(item, item.cashIn), plus(item, item.cashOut), ...(moved ? [bare(item.ownMoves)] : []), bare(item.closing), ...(early ? [upTo] : [])];
   const rows = data.accounts.map((account) => ({ cells: cells(account.name, account, account.closedAsOf ?? 'month end') }));
   if (data.accounts.length > 1) rows.push({ cells: cells('All accounts', data.totals, ''), total: true });
-  box.append(grid(doc, ['Account', 'Opening', 'Cash in', 'Cash out', ...(moved ? ['Between your accounts'] : []), 'Closing', ...(early ? ['Data to'] : [])], rows,
+  const balanceTable = (grid(doc, ['Account', 'Opening', 'Cash in', 'Cash out', ...(moved ? ['Between your accounts'] : []), 'Closing', ...(early ? ['Data to'] : [])], rows,
     { caption: `Bank accounts, ${data.month}, amounts in ${currency}` }));
   const showOther = [...data.accounts, data.totals].some((item) => item.amounts.other !== 0);
   const split = (name, item) => [name, plus(item, item.spending), plus(item, item.cardPayments), plus(item, item.saved), ...(showOther ? [bare(item.other)] : [])];
   const splitRows = data.accounts.map((account) => ({ cells: split(account.name, account) }));
   if (data.accounts.length > 1) splitRows.push({ cells: split('All accounts', data.totals), total: true });
-  box.append(el(doc, 'h3', 'Where cash out went'));
-  box.append(grid(doc, ['Account', 'Spending', 'Card payments', 'Saved', ...(showOther ? ['Other'] : [])], splitRows,
+  const splitTable = (grid(doc, ['Account', 'Spending', 'Card payments', 'Saved', ...(showOther ? ['Other'] : [])], splitRows,
     { caption: `Cash out by use, ${data.month}, amounts in ${currency}` }));
   const off = data.accounts.filter(({ gap, amounts }) => gap !== null && Math.abs(amounts.gap) >= 1);
   const notes = [...data.accounts.filter(({ balances }) => balances.some(({ note, value }) => note || !value)).flatMap(({ name, balances }) =>
     balances.filter(({ note }) => note).map(({ note }) => `${name}: ${note}`)),
   ...(off.length ? [`Opening + Cash in - Cash out is off Closing by ${off.map(({ name, gap }) => `${bare(gap)} (${name})`).join(', ')}. Usually exchange-rate differences on foreign-currency accounts; otherwise a statement may be missing.`] : [])];
   const incomplete = [...data.accounts, data.totals].filter((item) => item.partial && item.note).map((item) => item.note);
-  for (const text of [...notes, ...incomplete]) box.append(el(doc, 'p', text, 'note'));
+  const noteNodes = [...notes, ...incomplete].map((text) => el(doc, 'p', text, 'note'));
 
   const withTrend = data.accounts.filter(({ id }) => data.trend?.[id]?.length > 1);
   if (withTrend.length) {
@@ -48,4 +47,7 @@ export function renderBanks(root, data) {
       text: `${month.month}: cash in ${month.inText}, cash out ${month.outText}` })),
     { aName: 'Cash in', bName: 'Cash out', caption: `${account.name}: cash in and out by month` }));
   }
+  // The monthly chart is the overview; the month's tables sit behind drop-downs (open when there is no chart).
+  box.append(fold(doc, `Balances, ${data.month}`, [balanceTable, ...noteNodes], { open: !withTrend.length }));
+  box.append(fold(doc, 'Where cash out went', [splitTable]));
 }

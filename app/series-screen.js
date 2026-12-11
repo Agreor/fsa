@@ -1,4 +1,4 @@
-import { line, shares } from './charts.js';
+import { fold, line, shares } from './charts.js';
 
 const el = (doc, tag, text) => {
   const node = doc.createElement(tag);
@@ -18,12 +18,18 @@ export function renderSeries(root, data) {
   for (const account of data.accounts) {
     box.append(el(doc, 'h3', account.name));
     if (!account.periods.length && !account.notes.length) box.append(el(doc, 'p', 'No statements imported yet.'));
+    if (account.holdingSlices.length) {
+      box.append(shares(doc, account.holdingSlices, { caption: `${account.name}: holdings on ${account.holdingsAsOf}` }));
+    }
+    if (account.holdingsMissing.length) {
+      box.append(el(doc, 'p', `Left out of the chart, no exchange rate: ${account.holdingsMissing.join(', ')}.`));
+    }
     const valued = account.periods.filter(({ endAmount }) => endAmount !== null);
     if (valued.length > 1) { // value at the end of each statement period
       box.append(line(doc, valued.map((period) => ({ label: period.to.slice(2, 7), value: period.endAmount, text: period.end })),
         { caption: `${account.name}: value at the end of each period`, floor: -Infinity }));
     }
-    if (account.holdings.length) {
+    if (account.holdings.length) { // the lists sit behind a drop-down: the chart says it, the list backs it
       const table = doc.createElement('table');
       table.className = 'grid';
       table.append(el(doc, 'caption', `Holdings on ${account.holdingsAsOf}`));
@@ -45,21 +51,25 @@ export function renderSeries(root, data) {
       const scroll = doc.createElement('div');
       scroll.style.overflowX = 'auto';
       scroll.append(table);
-      box.append(scroll);
+      box.append(fold(doc, `Holdings on ${account.holdingsAsOf} (${account.holdings.length})`, [scroll]));
     }
+    const lines = [];
     for (const period of account.periods) {
-      box.append(el(doc, 'h4', `${period.from} to ${period.to}`));
+      lines.push(el(doc, 'h4', `${period.from} to ${period.to}`));
       if (period.start !== null) {
-        const lines = [`Start: ${period.start}`];
+        const parts = [`Start: ${period.start}`];
         if (period.marketChange !== null) {
-          lines.push(`Net deposits: ${period.deposits}`, `End: ${period.end}`,
+          parts.push(`Net deposits: ${period.deposits}`, `End: ${period.end}`,
             `Market change: ${period.marketChange}`, `Return for the period: ${period.returnPct}`);
-        } else lines.push(`End: ${period.end}`);
-        box.append(el(doc, 'p', lines.join(' | ')));
+        } else parts.push(`End: ${period.end}`);
+        lines.push(el(doc, 'p', parts.join(' | ')));
       }
-      if (period.note) box.append(el(doc, 'p', period.note));
+      if (period.note) lines.push(el(doc, 'p', period.note));
     }
-    for (const note of account.notes) box.append(el(doc, 'p', note));
-    for (const gap of account.gaps) box.append(el(doc, 'p', `No statement covers ${gap.from} to ${gap.to}.`));
+    for (const note of account.notes) lines.push(el(doc, 'p', note));
+    for (const gap of account.gaps) lines.push(el(doc, 'p', `No statement covers ${gap.from} to ${gap.to}.`));
+    if (lines.length) {
+      box.append(fold(doc, `Statement periods (${account.periods.length})`, lines));
+    }
   }
 }

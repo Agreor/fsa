@@ -146,3 +146,10 @@ table.grid caption { text-align: left; padding-bottom: var(--spacing-6); color: 
 
 #target { display: flex; flex-direction: column; gap: var(--spacing-8); margin-block: var(--spacing-12); }
 #target p { margin: 0; }
+
+.fold > summary { list-style-position: inside; }
+.fold > summary h2 { display: inline; margin: 0; }
+.fold[open] > summary { margin-bottom: var(--spacing-8); }
+
+.fold-inline { margin-block: var(--spacing-8); }
+.fold-inline > summary { padding-block: var(--spacing-6); }

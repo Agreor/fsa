@@ -1,4 +1,4 @@
-import { el, figures, shares, segmented } from './charts.js';
+import { el, figures, fold, shares, segmented } from './charts.js';
 
 let chosen = 0; // which range is shown; kept across redraws
 
@@ -22,8 +22,7 @@ export function renderSpending(root, data) {
   if (window.otherCredits) box.append(el(doc, 'p', `Refunds and credits outside these categories: ${window.otherCredits}`, 'note'));
   if (window.partial) box.append(el(doc, 'p', 'Incomplete: some amounts could not be converted.', 'note'));
   if (data.movers?.length) {
-    box.append(el(doc, 'h3', `What moved since ${data.moversSince}`));
-    box.append(figures(doc, data.movers.map(({ category, nowText, beforeText, change, changeText }) => ({ label: category,
-      text: `${change > 0 ? '▲' : '▼'} ${changeText} (${nowText}, was ${beforeText})` })), { caption: 'Spending by category against the month before' }));
+    box.append(fold(doc, `What moved since ${data.moversSince}`, [figures(doc, data.movers.map(({ category, nowText, beforeText, change, changeText }) => ({ label: category,
+      text: `${change > 0 ? '▲' : '▼'} ${changeText} (${nowText}, was ${beforeText})` })), { caption: 'Spending by category against the month before' })]));
   }
 }
