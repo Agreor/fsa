@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { grid } from '../app/charts.js';
 import { renderBanks } from '../app/banks-screen.js';
 import { renderCards } from '../app/cards-screen.js';
+import { renderSeries } from '../app/series-screen.js';
 
 class Node {
   constructor(tag) { this.tag = tag; this.attrs = {}; this.children = []; this.className = ''; this.textContent = ''; this.style = {}; }
@@ -101,4 +102,36 @@ test('the chart stays in view and the tables sit behind closed drop-downs; with 
   data.trend = { a: [{ month: '2026-09', in: 1, out: 2, inText: '1', outText: '2' }, { month: '2026-10', in: 1, out: 2, inText: '1', outText: '2' }] };
   renderBanks(charted.root, data);
   assert.deepEqual(folds(charted.box).map((n) => n.open), [false, false]);
+});
+
+test('investments: the overview and each broker are separate cards, and every chart has a visible title', () => {
+  const { box, root } = rootWith();
+  const slice = (label, amount) => ({ label, amount, text: String(amount) });
+  const account = { id: 'k', name: 'Mexem', periods: [], gaps: [], notes: [], holdings: [], holdingsAsOf: '2026-10-28',
+    holdingSlices: [slice('AAA', 300), slice('BBB', 100)], holdingsMissing: [] };
+  renderSeries(root, { accounts: [account], split: { slices: [slice('Mexem', 400), slice('Crypto', 100)], total: 500, totalText: '500 EUR', missing: [] } });
+  const cards = box.children.filter((n) => n.tag === 'section');
+  assert.equal(cards.length, 2);
+  assert.ok(texts(cards[0]).includes('Overview: all your investments') && texts(cards[0]).includes('500 EUR'));
+  assert.ok(texts(cards[0]).includes('Split by account'));
+  assert.ok(texts(cards[1]).includes('Mexem') && texts(cards[1]).includes('What it holds, on 2026-10-28'));
+  assert.equal(texts(cards[1]).includes('Overview: all your investments'), false);
+  const alone = rootWith(); // a single part is no overview
+  renderSeries(alone.root, { accounts: [account], split: { slices: [slice('Mexem', 400)], total: 400, totalText: '400 EUR', missing: [] } });
+  assert.equal(alone.box.children.filter((n) => n.tag === 'section').length, 1);
+});
+
+test('investments: the value-over-time chart sits inside the Holdings drop-down, not in the card itself', () => {
+  const { box, root } = rootWith();
+  const period = (to, endAmount) => ({ from: '2026-01-01', to, start: null, deposits: null, end: `${endAmount} EUR`, marketChange: null,
+    returnPct: null, endAmount, partial: false, note: null });
+  const holding = { symbol: 'AAA', quantity: '1', price: '1 EUR', cost: '1 EUR', value: '1 EUR', gain: '0 EUR' };
+  const account = { id: 'k', name: 'Mexem', periods: [period('2026-08-31', 100), period('2026-09-30', 120)], gaps: [], notes: [],
+    holdings: [holding], holdingsAsOf: '2026-09-30', holdingSlices: [{ label: 'AAA', amount: 120, text: '120' }], holdingsMissing: [] };
+  renderSeries(root, { accounts: [account], split: { slices: [], missing: [] } });
+  const card = box.children.find((n) => n.tag === 'section');
+  const folds = card.children.filter((n) => n.tag === 'details');
+  assert.deepEqual(folds.map((n) => n.children[0].textContent), ['Holdings on 2026-09-30 (1)', 'Statement periods (2)']);
+  assert.ok(texts(folds[0]).includes('Value over time'));
+  assert.equal(card.children.some((n) => n.textContent === 'Value over time'), false);
 });
