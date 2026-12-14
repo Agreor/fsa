@@ -16,7 +16,7 @@
   <header class="top">
     <h1>fsa</h1>
     <label class="currency">Show amounts in
-      <select id="currency"><option>EUR</option><option>THB</option></select></label>
+      <select id="currency" data-check="display-currency"><option>EUR</option><option>THB</option></select></label>
   </header>
   <nav id="tabs" aria-label="Sections">
     <button data-tab-button="home">Home</button>
@@ -72,7 +72,7 @@
       <h2 id="crypto-title">Crypto</h2>
       <div id="crypto-body"></div>
       <p id="crypto-status" role="status" aria-live="polite"></p>
-      <details class="fold-inline" id="crypto-setup">
+      <details data-check="fold" class="fold-inline" id="crypto-setup">
         <summary>Addresses</summary>
         <form id="crypto-form">
           <label>What <select name="field">
@@ -87,7 +87,7 @@
       </details>
     </section>
     <section data-tab="investments" aria-labelledby="entries-title" data-entries-screen>
-      <details class="fold">
+      <details data-check="fold" class="fold">
         <summary><h2 id="entries-title">Pension and insurance</h2></summary>
         <form id="entry-form">
           <label>Name <input name="name" required maxlength="60"></label>
@@ -106,7 +106,7 @@
     <section data-tab="review" aria-labelledby="review-title" data-review-screen>
       <h2 id="review-title" class="visually-hidden">Review</h2>
       <div id="review-body"></div>
-      <details data-classify-screen>
+      <details data-check="fold" data-classify-screen>
         <summary>Suggest categories automatically</summary>
         <p>A classifier can suggest a category for card merchant names. You choose which names to send;
           nothing else leaves this device. Suggested categories show under Already categorised.</p>
@@ -116,7 +116,7 @@
     </section>
     <section data-tab="data" aria-labelledby="import-title">
       <h2 id="import-title">Import a statement</h2>
-      <label>Statement file <input id="file" type="file" accept="application/pdf,.pdf,.csv,.plain,.txt,text/csv,text/plain"></label>
+      <label>Statement file <input id="file" data-check="import-file" type="file" accept="application/pdf,.pdf,.csv,.plain,.txt,text/csv,text/plain"></label>
       <form id="password-wrap" hidden>
         <input id="password-user" class="visually-hidden" type="text" autocomplete="username" tabindex="-1" aria-hidden="true">
         <label>Password
@@ -125,44 +125,44 @@
       </form>
       <label><input id="remember-password" type="checkbox"> Remember this PDF password in this browser</label>
       <p id="password-saved" hidden>A PDF password is saved in this browser and is not part of a backup. <button id="forget-password" class="quiet" type="button">Forget it</button></p>
-      <button id="prepare" class="primary">Preview</button>
-      <p id="message" role="status" aria-live="polite"></p>
+      <button id="prepare" data-check="import-preview" class="primary">Preview</button>
+      <p id="message" data-check="import-message" role="status" aria-live="polite"></p>
       <section id="preview" hidden>
         <h3>Preview</h3>
         <table><thead><tr><th>Date</th><th>Description</th><th>Amount</th>
           <th id="converted-heading">In EUR</th></tr></thead>
           <tbody></tbody></table>
         <div id="target" hidden>
-          <p id="recognised"></p>
-          <label>Save to <select id="target-select"></select></label>
-          <label id="new-name-wrap" hidden>Name for the new account <input id="new-name" type="text" maxlength="60"></label>
+          <p id="recognised" data-check="import-recognised"></p>
+          <label>Save to <select id="target-select" data-check="save-to"></select></label>
+          <label id="new-name-wrap" hidden>Name for the new account <input id="new-name" data-check="new-account-name" type="text" maxlength="60"></label>
         </div>
-        <button id="save" class="primary">Save</button><button id="cancel" class="quiet">Cancel</button>
+        <button id="save" data-check="import-save" class="primary">Save</button><button id="cancel" data-check="import-cancel" class="quiet">Cancel</button>
       </section>
     </section>
     <section data-tab="data" aria-labelledby="saved-title">
-      <details class="fold">
+      <details data-check="fold" class="fold">
         <summary><h2 id="saved-title">Saved imports</h2></summary>
         <p id="undo-help" hidden>Tick the imports to remove, then press Undo.</p>
-        <ul id="batches"></ul>
-        <button id="undo-batches" class="danger" hidden>Undo selected</button>
+        <ul id="batches" data-check="saved-imports"></ul>
+        <button id="undo-batches" data-check="undo-imports" class="danger" hidden>Undo selected</button>
       </details>
     </section>
     <section data-tab="data" aria-labelledby="account-title">
-      <details class="fold">
+      <details data-check="fold" class="fold">
         <summary><h2 id="account-title">Accounts</h2></summary>
         <p>Each statement you import is saved to one of these accounts. An account is created the first time you
           import a new kind of statement. Here you can rename one, or list the words that mean a transfer to it.</p>
-        <p id="no-accounts">No accounts yet.</p>
+        <p id="no-accounts" data-check="no-accounts">No accounts yet.</p>
         <form id="account-edit" hidden>
-          <label>Account to edit <select id="account-select" required></select></label>
-          <label>Account name <input id="rename-input" maxlength="60" required></label>
-          <label>Words that mean a transfer to this account <input id="hints-input"></label>
-          <label><input type="checkbox" id="evidence-input">
+          <label>Account to edit <select id="account-select" data-check="account-pick" required></select></label>
+          <label>Account name <input id="rename-input" data-check="account-name" maxlength="60" required></label>
+          <label>Words that mean a transfer to this account <input id="hints-input" data-check="account-hints"></label>
+          <label><input type="checkbox" id="evidence-input" data-check="account-evidence">
             Treat rows containing these words as transfers to this account</label>
-          <button class="primary">Save account details</button>
+          <button class="primary" data-check="account-save">Save account details</button>
         </form>
-        <p id="account-warning" role="status" aria-live="polite"></p>
+        <p id="account-warning" data-check="account-message" role="status" aria-live="polite"></p>
       </details>
     </section>
     <section data-tab="data" aria-labelledby="settings-title">
@@ -174,7 +174,7 @@
       <p id="rates-status" role="status" aria-live="polite"></p>
     </section>
     <section data-tab="data" aria-labelledby="checks-title" data-checks-screen>
-      <details class="fold">
+      <details data-check="fold" class="fold">
         <summary><h2 id="checks-title">Account checks</h2></summary>
         <div data-region="checks"></div>
         <p id="checks-status" role="status" aria-live="polite"></p>

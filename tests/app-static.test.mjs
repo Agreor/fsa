@@ -264,3 +264,13 @@ test('accounts are made by importing: the page has an account editor and no add-
   assert.match(html, /id="account-edit"/);
   assert.doesNotMatch(html, /id="account-form"|id="source-select"/);
 });
+
+// The verification harness drives and reads the page by these hooks, never by wording or element ids.
+const FLOW_HOOKS = ['display-currency', 'import-file', 'import-preview', 'import-message', 'import-recognised', 'save-to', 'new-account-name',
+  'import-save', 'import-cancel', 'saved-imports', 'undo-imports', 'no-accounts', 'account-pick', 'account-name', 'account-hints',
+  'account-evidence', 'account-save', 'account-message'];
+test('every flow hook the verification harness uses is in the page', async () => {
+  const html = await get('index.html');
+  for (const name of FLOW_HOOKS) assert.match(html, new RegExp(`data-check="${name}"`), name);
+  assert.equal([...html.matchAll(/<details(?![^>]*data-check="fold")/g)].length, 0, 'every details is a fold hook');
+});

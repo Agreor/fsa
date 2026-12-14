@@ -65,7 +65,7 @@ export async function loadCards({ month, accounts, rows, batches, transfers, rol
       .filter(row => row.account === id && row.currency === statementPoint.currency &&
         row.date > statementPoint.asOf)
       .reduce((sum, row) => sum + row.amount, 0))) : null;
-    return { id, name, categories, charges: formatAmount(chargeTotal, displayCurrency),
+    return { id, name, categories, minor: { charges: chargeTotal, payments }, charges: formatAmount(chargeTotal, displayCurrency),
       payments: formatAmount(payments, displayCurrency), statement, owed, partial,
       note: notes.length ? notes.join('; ') : null };
   })) };

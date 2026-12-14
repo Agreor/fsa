@@ -9,7 +9,9 @@ export function renderCards(root, data) {
   if (!data.cards.length) { box.append(el(doc, 'p', 'No credit cards yet.')); return; }
   const rows = data.cards.map((card) => {
     const atLeast = card.partial ? 'at least ' : '';
-    return { cells: [card.name, atLeast + card.charges, atLeast + card.payments, card.owed ?? 'needs a statement'] };
+    const figure = (at, name, minor) => ({ at, name, minor, partial: card.partial });
+    return { figures: card.minor ? [figure(1, 'card-charges', card.minor.charges), figure(2, 'card-payments', card.minor.payments)] : [],
+      cells: [card.name, atLeast + card.charges, atLeast + card.payments, card.owed ?? 'needs a statement'] };
   });
   const detail = [grid(doc, ['Card', 'Charges this month', 'Payments this month', 'Card debt now'], rows,
     { caption: `Credit cards, ${data.month}` })];

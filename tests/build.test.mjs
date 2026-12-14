@@ -28,7 +28,7 @@ test("the build copies the app folder when it exists and tolerates it being abse
   try {
     build(out);
     const app = path.join(root, "app");
-    if (fs.existsSync(app)) for (const f of fs.readdirSync(app)) assert.ok(fs.existsSync(path.join(out, f)), f);
+    if (fs.existsSync(app)) for (const f of fs.readdirSync(app).filter((name) => !name.endsWith(".md"))) assert.ok(fs.existsSync(path.join(out, f)), f);
   } finally {
     fs.rmSync(out, { recursive: true, force: true });
   }
@@ -63,4 +63,19 @@ test("the built service worker names its cache after a hash of the other shipped
     fs.rmSync(first, { recursive: true, force: true });
     fs.rmSync(second, { recursive: true, force: true });
   }
+});
+
+test("the build leaves routing notes (CONTEXT.md) out of the served site", () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "fsa-build-"));
+  try {
+    build(out);
+    const found = [];
+    const walk = (dir) => { for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full); else if (entry.name === "CONTEXT.md") found.push(path.relative(out, full));
+    } };
+    walk(out);
+    assert.deepEqual(found, []);
+    assert.ok(fs.existsSync(path.join(out, "index.html")));
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });

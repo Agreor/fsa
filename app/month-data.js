@@ -17,13 +17,13 @@ export function monthLabel(month) {
 }
 export function summaryLines(view, formatAmount) {
   return [
-    { label: 'Income', value: formatAmount(view.income, view.currency) },
-    { label: 'Spending', value: formatAmount(view.spending, view.currency) },
-    { label: 'Saved or invested', value: formatAmount(view.saved ?? 0, view.currency) },
+    { label: 'Income', value: formatAmount(view.income, view.currency), minor: view.income },
+    { label: 'Spending', value: formatAmount(view.spending, view.currency), minor: view.spending },
+    { label: 'Saved or invested', value: formatAmount(view.saved ?? 0, view.currency), minor: view.saved ?? 0 },
     { label: 'Uncategorised purchases', value: String(view.uncategorised) },
-    { label: 'Cash out', value: formatAmount(view.cashMovement.out, view.currency) },
-    { label: 'Cash in', value: formatAmount(view.cashMovement.in, view.currency) },
-    { label: 'Cash flow', value: formatAmount(view.cashMovement.net, view.currency) },
+    { label: 'Cash out', value: formatAmount(view.cashMovement.out, view.currency), minor: view.cashMovement.out },
+    { label: 'Cash in', value: formatAmount(view.cashMovement.in, view.currency), minor: view.cashMovement.in },
+    { label: 'Cash flow', value: formatAmount(view.cashMovement.net, view.currency), minor: view.cashMovement.net },
   ];
 }
 export function categoryLines(view, formatAmount) {
