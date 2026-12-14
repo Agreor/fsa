@@ -9,6 +9,7 @@ if git ls-files | grep -E '\.(pdf|xlsx?|csv)$' | grep -v -E '^tests/fixtures/'; 
 fi
 python3 scripts/pii_scan.py --tracked
 python3 scripts/pii_scan.py --history
+python3 scripts/check-project-context.py --format json
 python3 -m unittest discover -s tests
 npm ci --ignore-scripts --omit=optional --no-audit --no-fund
 node --test
