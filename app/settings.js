@@ -26,7 +26,8 @@ export const groupDigits = (digits) => String(digits).replace(/\B(?=(\d{3})+(?!\
 // The chosen display currency. Its code is left off every amount, because the top bar already names it; an amount
 // in any other currency keeps its code. Unset (as in tests), every amount carries its code.
 let shown = null;
-export const showCurrency = (code) => { shown = code; };
+// The page also names its display currency, so a check knows which currency the data-minor figures are in.
+export const showCurrency = (code) => { shown = code; globalThis.document?.documentElement?.setAttribute('data-ccy', code); };
 export const shownCurrency = () => shown;
 // The code at the end of an amount text, or '' when it was left off.
 export const codeOf = (text) => /(?<=\d) ([A-Z]{3})$/.exec(text)?.[1] ?? '';

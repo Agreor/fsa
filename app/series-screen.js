@@ -21,7 +21,8 @@ export function renderSeries(root, data) {
   if (split.slices.length > 1) {
     const partial = split.missing.length > 0 || split.cryptoPartial;
     box.append(card(doc, el(doc, 'h3', 'Overview: all your investments'),
-      tiles(doc, [{ label: 'Total', value: `${partial ? 'at least ' : ''}${split.totalText}`, note: 'brokers and crypto, at their newest values' }]),
+      tiles(doc, [{ label: 'Total', value: `${partial ? 'at least ' : ''}${split.totalText}`, note: 'brokers and crypto, at their newest values',
+        figure: { name: 'investments-total', minor: split.total, partial } }]),
       el(doc, 'h4', 'Split by account'),
       shares(doc, split.slices, { caption: 'How the investments split, at their newest values' }),
       ...(split.cryptoPartial ? [el(doc, 'p', 'Crypto is partial: holdings or prices are incomplete.')] : []),
@@ -46,7 +47,8 @@ export function renderSeries(root, data) {
     }
     if (account.holdings.length) {
       inside.unshift(grid(doc, ['Asset', 'Quantity', 'Price', 'Cost', 'Value', 'Gain or loss'],
-        account.holdings.map((h) => ({ cells: [h.symbol, h.quantity, h.price, h.cost, h.value, h.gain] })),
+        account.holdings.map((h) => ({ cells: [h.symbol, h.quantity, h.price, h.cost, h.value, h.gain],
+          figures: [{ at: 4, name: 'holding-value', minor: h.valueMinor, ccy: h.currency }] })),
         { caption: `Holdings on ${account.holdingsAsOf}` }));
     }
     if (inside.length) {

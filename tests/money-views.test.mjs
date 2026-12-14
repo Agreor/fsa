@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { grid } from '../app/charts.js';
+import { fold, grid, mark, segmented, shares, tiles } from '../app/charts.js';
 import { renderBanks } from '../app/banks-screen.js';
 import { renderCards } from '../app/cards-screen.js';
 import { renderSeries } from '../app/series-screen.js';
@@ -114,6 +114,7 @@ test('investments: the overview and each broker are separate cards, and every ch
   assert.equal(cards.length, 2);
   assert.ok(texts(cards[0]).includes('Overview: all your investments') && texts(cards[0]).includes('500 EUR'));
   assert.ok(texts(cards[0]).includes('Split by account'));
+  assert.deepEqual(all(cards[0]).filter((n) => n.attrs['data-figure'] === 'investments-total').map((n) => n.attrs['data-minor']), ['500']);
   assert.ok(texts(cards[1]).includes('Mexem') && texts(cards[1]).includes('What it holds, on 2026-10-28'));
   assert.equal(texts(cards[1]).includes('Overview: all your investments'), false);
   const alone = rootWith(); // a single part is no overview
@@ -134,4 +135,26 @@ test('investments: the value-over-time chart sits inside the Holdings drop-down,
   assert.deepEqual(folds.map((n) => n.children[0].textContent), ['Holdings on 2026-09-30 (1)', 'Statement periods (2)']);
   assert.ok(texts(folds[0]).includes('Value over time'));
   assert.equal(card.children.some((n) => n.textContent === 'Value over time'), false);
+});
+
+const attr = (n, k) => n.attrs[k];
+test('figures carry their exact integer: tiles, table cells, donut slices and the total', () => {
+  const tile = all(tiles(doc, [{ label: 'Spending', value: '94.90', figure: { name: 'spending', minor: 9490, partial: true } }, { label: 'Note', value: 'x' }]))
+    .filter((n) => attr(n, 'data-figure'));
+  assert.deepEqual(tile.map((n) => [attr(n, 'data-figure'), attr(n, 'data-minor'), attr(n, 'data-partial')]), [['spending', '9490', '1']]);
+  const cells = all(grid(doc, ['A', 'B', 'C'], [{ cells: ['x', '1.00', '2.00'], figures: [{ at: 1, name: 'opening', minor: 100 }, { at: 2, name: 'closing', minor: 200, ccy: 'THB' }] },
+    { cells: ['All', '1.00', '2.00'], total: true }])).filter((n) => attr(n, 'data-figure'));
+  assert.deepEqual(cells.map((n) => [attr(n, 'data-figure'), attr(n, 'data-minor'), attr(n, 'data-ccy')]), [['opening', '100', undefined], ['closing', '200', 'THB']]);
+  const rowKinds = all(grid(doc, ['A'], [{ cells: ['x'] }, { cells: ['All'], total: true }])).filter((n) => attr(n, 'data-row')).map((n) => attr(n, 'data-row'));
+  assert.deepEqual(rowKinds, ['item', 'total']);
+  const pie = shares(doc, [{ label: 'A', amount: 300, text: '3.00' }, { label: 'B', amount: 100, text: '1.00' }]);
+  assert.equal(attr(pie, 'data-minor'), '400');
+  assert.deepEqual(all(pie).filter((n) => attr(n, 'data-figure') === 'slice').map((n) => attr(n, 'data-minor')), ['300', '100']);
+  assert.equal(mark(new Node('td'), 'x', 1.5).attrs['data-figure'], undefined); // only whole minor units are marked
+});
+
+test('every fold and every segmented choice is a hook', () => {
+  assert.equal(attr(fold(doc, 'More', []), 'data-check'), 'fold');
+  const row = segmented(doc, [{ value: 'overview', label: 'Overview' }, { value: 'cards', label: 'Cards' }], 'overview', () => {});
+  assert.deepEqual(row.children.map((n) => attr(n, 'data-choice')), ['overview', 'cards']);
 });

@@ -10,10 +10,11 @@ if (out === root || root.startsWith(out + path.sep)) throw new Error(`refusing t
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-const copy = (from, to) => fs.cpSync(path.join(root, from), path.join(out, to), { recursive: true });
+const copy = (from, to, filter) => fs.cpSync(path.join(root, from), path.join(out, to), { recursive: true, filter });
+const notDocs = (file) => !file.endsWith(".md"); // routing notes (CONTEXT.md) are for the repo, never served
 
-if (fs.existsSync(path.join(root, "app"))) copy("app", ".");
-copy("src", "src");
+if (fs.existsSync(path.join(root, "app"))) copy("app", ".", notDocs);
+copy("src", "src", notDocs);
 const lib = "node_modules/pdfjs-dist";
 fs.mkdirSync(path.join(out, "vendor/pdfjs"), { recursive: true });
 copy(`${lib}/build/pdf.min.mjs`, "vendor/pdfjs/pdf.min.mjs");

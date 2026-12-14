@@ -17,14 +17,22 @@ export function renderBanks(root, data) {
   const early = data.accounts.some(({ closedAsOf }) => closedAsOf); // a Data to column only when some account's data ends before the month does
   const moved = [...data.accounts, data.totals].some((item) => item.amounts.ownMoves); // own-account transfers move the balance but are not cash in or out
   const cells = (name, item, upTo) => [name, bare(item.opening), plus(item, item.cashIn), plus(item, item.cashOut), ...(moved ? [bare(item.ownMoves)] : []), bare(item.closing), ...(early ? [upTo] : [])];
-  const rows = data.accounts.map((account) => ({ cells: cells(account.name, account, account.closedAsOf ?? 'month end') }));
-  if (data.accounts.length > 1) rows.push({ cells: cells('All accounts', data.totals, ''), total: true });
+  // The exact integers behind the cells, for checks that read numbers; the text above is what the person sees.
+  const balanceFigures = (item) => {
+    const f = (at, name, minor) => ({ at, name, minor, partial: item.partial });
+    return [f(1, 'opening', item.amounts.opening), f(2, 'cash-in', item.amounts.cashIn), f(3, 'cash-out', item.amounts.cashOut),
+      ...(moved ? [f(4, 'own-moves', item.amounts.ownMoves)] : []), f(moved ? 5 : 4, 'closing', item.amounts.closing)];
+  };
+  const rows = data.accounts.map((account) => ({ figures: balanceFigures(account), cells: cells(account.name, account, account.closedAsOf ?? 'month end') }));
+  if (data.accounts.length > 1) rows.push({ figures: balanceFigures(data.totals), cells: cells('All accounts', data.totals, ''), total: true });
   const balanceTable = (grid(doc, ['Account', 'Opening', 'Cash in', 'Cash out', ...(moved ? ['Between your accounts'] : []), 'Closing', ...(early ? ['Data to'] : [])], rows,
     { caption: `Bank accounts, ${data.month}, amounts in ${currency}` }));
   const showOther = [...data.accounts, data.totals].some((item) => item.amounts.other !== 0);
   const split = (name, item) => [name, plus(item, item.spending), plus(item, item.cardPayments), plus(item, item.saved), ...(showOther ? [bare(item.other)] : [])];
-  const splitRows = data.accounts.map((account) => ({ cells: split(account.name, account) }));
-  if (data.accounts.length > 1) splitRows.push({ cells: split('All accounts', data.totals), total: true });
+  const splitFigures = (item) => [['spending', item.amounts.spending], ['card-payments', item.amounts.cardPayments], ['saved', item.amounts.saved],
+    ...(showOther ? [['other', item.amounts.other]] : [])].map(([name, minor], i) => ({ at: i + 1, name, minor, partial: item.partial }));
+  const splitRows = data.accounts.map((account) => ({ figures: splitFigures(account), cells: split(account.name, account) }));
+  if (data.accounts.length > 1) splitRows.push({ figures: splitFigures(data.totals), cells: split('All accounts', data.totals), total: true });
   const splitTable = (grid(doc, ['Account', 'Spending', 'Card payments', 'Saved', ...(showOther ? ['Other'] : [])], splitRows,
     { caption: `Cash out by use, ${data.month}, amounts in ${currency}` }));
   const off = data.accounts.filter(({ gap, amounts }) => gap !== null && Math.abs(amounts.gap) >= 1);

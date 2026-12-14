@@ -94,7 +94,7 @@ test('holdings come from the statement that ends last', async () => {
   const old = { ...batch('2026-01-31', '2026-03-02', 1, 2, 0), coverage: { from: '2026-02-01', to: '2026-03-02' }, positions: [position('OLD')] };
   const recent = { ...batch('2026-03-02', '2026-04-02', 1, 2, 0), coverage: { from: '2026-03-03', to: '2026-04-02' }, positions: [position('NEW')] };
   const { holdings, holdingsAsOf } = (await run([recent, old])).accounts[0];
-  assert.deepEqual(holdings, [{ symbol: 'NEW', quantity: '2', price: '1.5 USD', cost: '200 USD', value: '300 USD', gain: '100 USD' }]);
+  assert.deepEqual(holdings, [{ symbol: 'NEW', quantity: '2', price: '1.5 USD', cost: '200 USD', valueMinor: 300, currency: 'USD', value: '300 USD', gain: '100 USD' }]);
   assert.equal(holdingsAsOf, '2026-04-02');
   assert.deepEqual((await run([batch('2026-01-31', '2026-03-02', 1, 2, 0)])).accounts[0].holdings, []);
 });

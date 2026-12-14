@@ -90,7 +90,7 @@ export async function loadSeries({ accounts, batches, crypto = null, convert, di
     slices.sort((a, b) => b.amount - a.amount);
     const holdings = (latest?.positions ?? []).map((p) => ({ symbol: p.symbol, quantity: p.quantity,
       price: `${p.closePrice} ${p.currency}`, cost: formatAmount(p.costBasis, p.currency),
-      value: formatAmount(p.value, p.currency), gain: formatAmount(p.unrealized, p.currency) }));
+      valueMinor: p.value, currency: p.currency, value: formatAmount(p.value, p.currency), gain: formatAmount(p.unrealized, p.currency) }));
     result.push({ id: account.id, name: account.name, periods: rows, gaps, notes, holdings, holdingsAsOf: latest?.coverage.to,
       holdingSlices: slices, holdingsMissing: missing });
   }

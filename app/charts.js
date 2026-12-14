@@ -8,21 +8,35 @@ export const el = (doc, tag, text, className) => {
   if (className) node.className = className;
   return node;
 };
+// Checks read figures, not wording: a node that shows an amount also carries its name and the exact integer in minor units
+// (in the display currency unless `ccy` says otherwise). `partial` says the figure is a lower bound.
+export function mark(node, name, minor, { ccy, partial } = {}) {
+  if (!Number.isSafeInteger(minor)) return node;
+  node.setAttribute('data-figure', name);
+  node.setAttribute('data-minor', String(minor));
+  if (ccy) node.setAttribute('data-ccy', ccy);
+  if (partial) node.setAttribute('data-partial', '1');
+  return node;
+}
+
 // Detail behind a drop-down, closed unless `open`: the chart gives the overview, this backs it up.
 export function fold(doc, summary, nodes, { open = false } = {}) {
   const details = el(doc, 'details', undefined, 'fold-inline');
   details.open = open;
+  details.setAttribute('data-check', 'fold');
   details.append(el(doc, 'summary', summary), ...nodes);
   return details;
 }
 const pct = (part, whole) => (whole > 0 ? Math.max(0, Math.min(100, (part * 100) / whole)) : 0);
 
-// tiles: [{ label, value, note? }]
+// tiles: [{ label, value, note?, figure?: { name, minor, partial? } }]
 export function tiles(doc, items) {
   const row = el(doc, 'div', undefined, 'tiles');
-  for (const { label, value, note } of items) {
+  for (const { label, value, note, figure } of items) {
     const tile = el(doc, 'div', undefined, 'tile');
-    tile.append(el(doc, 'span', label, 'tile-label'), el(doc, 'strong', value, 'tile-value'));
+    const shown = el(doc, 'strong', value, 'tile-value');
+    if (figure) mark(shown, figure.name, figure.minor, { partial: figure.partial });
+    tile.append(el(doc, 'span', label, 'tile-label'), shown);
     if (note) tile.append(el(doc, 'span', note, 'tile-note'));
     row.append(tile);
   }
@@ -141,10 +155,12 @@ function donut(doc, rows, { caption }) {
     svg.append(arc);
     offset += share;
     const item = el(doc, 'li');
+    mark(item, 'slice', row.amount);
     item.append(el(doc, 'span', undefined, `key ${kind}`), el(doc, 'span', row.label, 'donut-name'),
       el(doc, 'strong', `${whole[index]}%`), el(doc, 'span', row.text, 'donut-value'));
     list.append(item);
   });
+  mark(wrap, 'donut-total', total);
   wrap.append(svg, list);
   return wrap;
 }
@@ -163,7 +179,7 @@ export function figures(doc, rows, { caption } = {}) {
   return table;
 }
 
-// A table with a header row: headers: [text], rows: [{ cells: [text], total? }]. Scrolls sideways on a narrow screen.
+// A table with a header row: headers: [text], rows: [{ cells: [text], total?, figures?: [{ at, name, minor, ccy?, partial? }] }]. Scrolls sideways on a narrow screen.
 export function grid(doc, headers, rows, { caption } = {}) {
   const wrap = el(doc, 'div', undefined, 'grid-scroll');
   const table = el(doc, 'table', undefined, 'grid');
@@ -172,9 +188,16 @@ export function grid(doc, headers, rows, { caption } = {}) {
   headers.forEach((text, index) => { const th = el(doc, 'th', text); th.setAttribute('scope', 'col'); if (index) th.className = 'num'; headRow.append(th); });
   head.append(headRow);
   const body = el(doc, 'tbody');
-  for (const { cells, total } of rows) {
+  for (const { cells, total, figures: marks = [] } of rows) {
     const tr = el(doc, 'tr', undefined, total ? 'grid-total' : undefined);
-    cells.forEach((text, index) => { const cell = el(doc, index ? 'td' : 'th', text); if (index) cell.className = 'num'; else cell.setAttribute('scope', 'row'); tr.append(cell); });
+    tr.setAttribute('data-row', total ? 'total' : 'item');
+    cells.forEach((text, index) => {
+      const cell = el(doc, index ? 'td' : 'th', text);
+      if (index) cell.className = 'num'; else cell.setAttribute('scope', 'row');
+      const found = marks.find(({ at }) => at === index);
+      if (found) mark(cell, found.name, found.minor, { ccy: found.ccy, partial: found.partial });
+      tr.append(cell);
+    });
     body.append(tr);
   }
   table.append(head, body);
@@ -223,6 +246,7 @@ export function segmented(doc, options, chosen, onChoose, label = 'Choose a rang
   row.setAttribute('aria-label', label);
   for (const { value, label } of options) {
     const button = el(doc, 'button', label);
+    button.setAttribute('data-choice', String(value));
     button.setAttribute('aria-pressed', String(value === chosen));
     button.addEventListener('click', () => onChoose(value));
     row.append(button);
